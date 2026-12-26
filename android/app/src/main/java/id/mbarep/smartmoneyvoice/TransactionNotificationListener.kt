@@ -3,6 +3,8 @@ package id.mbarep.smartmoneyvoice
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import android.media.AudioManager
+import android.media.ToneGenerator
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -26,7 +28,9 @@ class TransactionNotificationListener : NotificationListenerService() {
         val title = extras.getCharSequence("android.title")?.toString().orEmpty()
         val body = extras.getCharSequence("android.bigText")?.toString()
             ?: extras.getCharSequence("android.text")?.toString().orEmpty()
-        val text = listOf(title, body).filter { it.isNotBlank() }.joinToString(". ").take(600)
+        val rawText = listOf(title, body).filter { it.isNotBlank() }.joinToString(". ")
+        val direction = if (listOf("diterima", "masuk", "menerima", "kredit", "top up", "topup").any { rawText.contains(it, true) }) "Transaksi masuk." else if (listOf("dikirim", "keluar", "transfer", "debit", "pembayaran", "dibayar").any { rawText.contains(it, true) }) "Transaksi berhasil diproses." else "Ada pembaruan transaksi."
+        val text = "$direction $rawText".take(600)
         if (text.isBlank()) return
         val lower = text.lowercase()
         val transactionWords = listOf("transfer", "diterima", "berhasil", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "rp", "saldo", "menerima", "mengirim", "dibayar", "penerimaan")
@@ -68,6 +72,9 @@ class TransactionNotificationListener : NotificationListenerService() {
             player.prepare()
             activePlayer?.let { try { it.stop(); it.release() } catch (_: Exception) {} }
             activePlayer = player
+            val chime = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 72)
+            chime.startTone(ToneGenerator.TONE_PROP_ACK, 180)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ chime.release() }, 350)
             player.start()
         } catch (e: Exception) {
             Log.e("SmartMoneyVoice", "AI voice request failed", e)

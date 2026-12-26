@@ -67,8 +67,15 @@ class TransactionNotificationListener : NotificationListenerService() {
         if (rawText.isBlank()) return
 
         val lower = rawText.lowercase()
+        val promoWords = listOf("promo", "cashback", "voucher", "diskon", "penawaran", "newsletter", "iklan")
+        if (prefs.getBoolean("suppress_promotions", true) && promoWords.any { lower.contains(it) } && !listOf("berhasil", "diterima", "transfer", "pembayaran").any { lower.contains(it) }) return
         val transactionWords = listOf("transfer", "diterima", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "menerima", "mengirim", "dibayar", "penerimaan", "mutasi", "payment")
         if (transactionWords.none { lower.contains(it) }) return
+        val incoming = listOf("diterima", "masuk", "menerima", "kredit", "top up", "topup", "incoming").any { lower.contains(it) }
+        val outgoing = listOf("dikirim", "keluar", "transfer", "debit", "pembayaran", "dibayar", "payment").any { lower.contains(it) }
+        if (incoming && !prefs.getBoolean("announce_incoming", true)) return
+        if (!incoming && outgoing && !prefs.getBoolean("announce_outgoing", true)) return
+        if (BatterySettingsActivity.isQuietNow(prefs)) return
 
         val sensitivePatterns = listOf(
             Regex("\\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\\b", RegexOption.IGNORE_CASE),
@@ -81,8 +88,6 @@ class TransactionNotificationListener : NotificationListenerService() {
 
         val bank = detectBankName(rawText, sbn.packageName)
         val amount = extractAmount(rawText)
-        val incoming = listOf("diterima", "masuk", "menerima", "kredit", "top up", "topup", "incoming").any { lower.contains(it) }
-        val outgoing = listOf("dikirim", "keluar", "transfer", "debit", "pembayaran", "dibayar", "payment").any { lower.contains(it) }
         val direction = when {
             incoming -> "Transaksi masuk"
             outgoing -> "Transaksi keluar"
@@ -92,16 +97,16 @@ class TransactionNotificationListener : NotificationListenerService() {
             .replace(Regex("(?i)\\b(?:rp\\.?|idr)\\s*[0-9][0-9.,]*\\s*(?:rupiah)?"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        val amountSentence = amount?.let { "Nominal ${it} rupiah." }.orEmpty()
-        val senderSentence = extractSender(rawText)?.let { "Pengirim $it." }.orEmpty()
-        val detailSentence = details.takeIf { it.isNotBlank() && it.lowercase() != bank.lowercase() }
-            ?.let { "Informasi pembayaran: $it." }.orEmpty()
+        val amountSentence = if (prefs.getBoolean("announce_amount", true)) amount?.let { "Nominal ${it} rupiah." }.orEmpty() else ""
+        val senderSentence = if (prefs.getBoolean("announce_sender", true)) extractSender(rawText)?.let { "Pengirim $it." }.orEmpty() else ""
+        val detailSentence = if (prefs.getBoolean("announce_details", true)) details.takeIf { it.isNotBlank() && it.lowercase() != bank.lowercase() }?.let { "Informasi pembayaran: $it." }.orEmpty() else ""
+        val bankSentence = if (prefs.getBoolean("announce_bank", true)) "Sumber pembayaran $bank." else ""
         val opening = when {
             incoming -> "Pembayaran diterima."
             outgoing -> "Transaksi berhasil diproses."
             else -> "Ada pemberitahuan transaksi."
         }
-        val spoken = "$opening Sumber pembayaran $bank. $senderSentence $amountSentence $detailSentence"
+        val spoken = "$opening $bankSentence $senderSentence $amountSentence $detailSentence"
             .replace(Regex("\\s+"), " ").trim().take(600)
 
         val key = "${sbn.packageName}:${rawText.lowercase().hashCode()}"

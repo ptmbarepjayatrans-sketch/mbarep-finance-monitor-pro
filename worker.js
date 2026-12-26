@@ -679,7 +679,8 @@ function parseBody(body) {
     throw new Error("request body must be an object");
   }
   const text = body.text;
-  const voice = body.voiceId ?? body.voice;
+  const requestedVoice = body.voiceId ?? body.voice;
+  const voice = typeof requestedVoice === "string" && requestedVoice.trim().length > 0 ? requestedVoice : undefined;
   if (typeof text !== "string" || text.trim().length === 0) {
     throw new Error("text is required");
   }

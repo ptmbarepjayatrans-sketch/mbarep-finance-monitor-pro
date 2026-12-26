@@ -25,7 +25,7 @@ import kotlin.math.sin
  * Transaction jobs are served before battery/test jobs; only one MP3 can play at a time.
  */
 object VoiceAnnouncementManager {
-    private data class Job(val context: Context, val endpoint: String, val text: String, val priority: Int, val onFinished: (() -> Unit)?)
+    private data class Job(val context: Context, val endpoint: String, val text: String, val onFinished: (() -> Unit)?)
     private val transactions = LinkedBlockingQueue<Job>()
     private val general = LinkedBlockingQueue<Job>()
     private val main = Handler(Looper.getMainLooper())
@@ -37,7 +37,8 @@ object VoiceAnnouncementManager {
         Thread({
             while (true) {
                 try {
-                    val job = transactions.poll() ?: general.poll(2, TimeUnit.SECONDS) ?: continue
+                    val job = transactions.poll() ?: general.poll()
+                    if (job == null) { Thread.sleep(100); continue }
                     process(job)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
@@ -51,7 +52,7 @@ object VoiceAnnouncementManager {
 
     fun enqueue(context: Context, endpoint: String, text: String, transaction: Boolean = false, onFinished: (() -> Unit)? = null) {
         if (!endpoint.startsWith("https://") || text.isBlank()) return
-        val job = Job(context.applicationContext, endpoint, text.take(600), if (transaction) 1 else 0, onFinished)
+        val job = Job(context.applicationContext, endpoint, text.take(600), onFinished)
         if (transaction) transactions.offer(job) else general.offer(job)
         startWorker()
     }
@@ -59,6 +60,7 @@ object VoiceAnnouncementManager {
     private fun process(job: Job) {
         var connection: HttpURLConnection? = null
         var file: File? = null
+        var completionSent = false
         try {
             connection = (URL(job.endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -95,6 +97,8 @@ object VoiceAnnouncementManager {
             if (out.size() == 0) return
             file = File(job.context.cacheDir, "voice-${System.currentTimeMillis()}-${out.size()}.mp3")
             file.writeBytes(out.toByteArray())
+            if (!completionSent) try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }
+            completionSent = true
             val ready = CountDownLatch(1)
             val audioFile = file
             main.post { play(audioFile) { ready.countDown() } }

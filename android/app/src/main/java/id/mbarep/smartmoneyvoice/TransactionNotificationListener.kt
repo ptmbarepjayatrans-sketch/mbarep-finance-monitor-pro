@@ -73,12 +73,12 @@ class TransactionNotificationListener : NotificationListenerService() {
             .replace(Regex("(?i)\\b(?:rp\\.?|idr)\\s*[0-9][0-9.,]*\\s*(?:rupiah)?"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        val amountSentence = amount?.let { "Nominal \${it} rupiah." }.orEmpty()
+        val amountSentence = amount?.let { "Nominal ${it} rupiah." }.orEmpty()
         val detailSentence = details.takeIf { it.isNotBlank() && it.lowercase() != bank.lowercase() }
             ?.let { "Rincian: $it." }.orEmpty()
         val spoken = "$direction dari $bank. $amountSentence $detailSentence".replace(Regex("\\s+"), " ").trim().take(600)
 
-        val key = "\${sbn.packageName}:\${rawText.lowercase().hashCode()}"
+        val key = "${sbn.packageName}:${rawText.lowercase().hashCode()}"
         val now = System.currentTimeMillis()
         synchronized(recent) {
             val previous = recent[key]
@@ -182,7 +182,7 @@ class TransactionNotificationListener : NotificationListenerService() {
             }
             val audio = readBoundedAudio(conn.inputStream)
             if (audio.isEmpty()) return
-            val file = File(cacheDir, "voice-\${System.currentTimeMillis()}-\${audio.size}.mp3")
+            val file = File(cacheDir, "voice-${System.currentTimeMillis()}-${audio.size}.mp3")
             file.writeBytes(audio)
             if (destroyed) {
                 file.delete()

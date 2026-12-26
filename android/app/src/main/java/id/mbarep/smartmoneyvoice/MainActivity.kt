@@ -23,12 +23,12 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFFF5F7FB.toInt())
         }
         root.addView(TextView(this).apply {
-            text = "Smart Money Voice"
-            textSize = 28f
+            text = "MITRA ABADI"
+            textSize = 27f\n            setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(0xFF14233B.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "Notifikasi transaksi dibacakan dengan suara AI wanita Indonesia."
+            text = "TRANSPORT • SMART TRANSACTION ANNOUNCER\\nAsisten notifikasi transaksi dengan suara perempuan Indonesia."
             textSize = 15f
             setTextColor(0xFF53627A.toInt())
             setPadding(0, 4, 0, pad)
@@ -40,11 +40,11 @@ class MainActivity : Activity() {
         }
         root.addView(status)
         root.addView(Button(this).apply {
-            text = "Aktifkan akses notifikasi"
+            text = "AKTIFKAN AKSES NOTIFIKASI"
             setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         })
         root.addView(TextView(this).apply {
-            text = "Aplikasi yang dipantau"
+            text = "PANTAU NOTIFIKASI TRANSAKSI"
             textSize = 18f
             setTextColor(0xFF14233B.toInt())
             setPadding(0, pad, 0, 4)
@@ -58,7 +58,7 @@ class MainActivity : Activity() {
         root.addView(appList)
         populateApps(appList, pad)
         root.addView(Button(this).apply {
-            text = "Simpan pilihan aplikasi"
+            text = "SIMPAN APLIKASI PILIHAN"
             setOnClickListener {
                 val selected = appChecks.filterValues { it.isChecked }.keys
                 prefs.edit().putStringSet("selected_packages", selected.toSet()).apply()
@@ -66,7 +66,7 @@ class MainActivity : Activity() {
             }
         })
         root.addView(TextView(this).apply {
-            text = "Suara AI online"
+            text = "PENGATURAN SUARA PREMIUM"
             textSize = 18f
             setTextColor(0xFF14233B.toInt())
             setPadding(0, pad, 0, 4)
@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         }
         root.addView(endpoint)
         root.addView(Button(this).apply {
-            text = "Simpan pengaturan suara"
+            text = "SIMPAN PENGATURAN SUARA"
             setOnClickListener {
                 val url = endpoint.text.toString().trim()
                 if (consent.isChecked && !url.startsWith("https://")) {
@@ -105,7 +105,7 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
-            text = "Tes suara wanita"
+            text = "▶  TES SUARA PENGUMUMAN"
             setOnClickListener {
                 val url = endpoint.text.toString().trim()
                 if (!consent.isChecked || !url.startsWith("https://")) {
@@ -114,7 +114,7 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
-            text = "Periksa status akses notifikasi"
+            text = "PERIKSA STATUS SISTEM"
             setOnClickListener { updateStatus(status) }
         })
         root.addView(TextView(this).apply {

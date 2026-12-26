@@ -29,7 +29,7 @@ class MainActivity : Activity() {
             contentDescription = "Logo Mitra Abadi Transport"
         })
         root.addView(TextView(this).apply {
-            text = "MITRA ABADI"
+            text = "SMART MONEY VOICE"
             textSize = 27f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(0xFFE8B94F.toInt())
@@ -42,7 +42,7 @@ class MainActivity : Activity() {
         })
         val status = TextView(this).apply {
             textSize = 14f
-            setTextColor(0xFF26364D.toInt())
+            setTextColor(0xFFF5D88A.toInt())
             setPadding(0, pad, 0, pad)
         }
         root.addView(status)
@@ -53,13 +53,13 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "PANTAU NOTIFIKASI TRANSAKSI"
             textSize = 18f
-            setTextColor(0xFF14233B.toInt())
+            setTextColor(0xFFF3F6FC.toInt())
             setPadding(0, pad, 0, 4)
         })
         root.addView(TextView(this).apply {
-            text = "Pilih aplikasi bank atau dompet digital yang notifikasinya ingin dibacakan."
+            text = "Pilih bank dan dompet digital. Nama bank, nominal yang terdeteksi, serta isi notifikasi akan dibacakan."
             textSize = 13f
-            setTextColor(0xFF667085.toInt())
+            setTextColor(0xFFB8C5D9.toInt())
         })
         val appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(appList)
@@ -87,7 +87,7 @@ class MainActivity : Activity() {
             }
         })
         root.addView(TextView(this).apply {
-            text = "PENGATURAN SUARA PREMIUM"
+            text = "SUARA & PENGUMUMAN PREMIUM"
             textSize = 18f
             setTextColor(0xFF14233B.toInt())
             setPadding(0, pad, 0, 4)
@@ -139,7 +139,7 @@ class MainActivity : Activity() {
             setOnClickListener { updateStatus(status) }
         })
         root.addView(TextView(this).apply {
-            text = "Privasi: hanya notifikasi dari aplikasi yang Anda pilih yang diproses. Jangan pernah memasukkan PIN, OTP, kata sandi, atau data login. Teks notifikasi dikirim ke layanan AI hanya jika persetujuan aktif dan alamat Worker HTTPS sudah disimpan. Audio diproses sementara dan tidak disimpan sebagai riwayat transaksi."
+            text = "Privasi: hanya notifikasi dari aplikasi pilihan yang diproses. PIN, OTP, kata sandi, dan kode verifikasi disaring. Teks notifikasi yang diperlukan dikirim ke layanan suara online setelah persetujuan aktif. Audio hanya diproses sementara dan tidak disimpan sebagai riwayat transaksi."
             textSize = 12f
             setTextColor(0xFF667085.toInt())
             setPadding(0, pad * 2, 0, 0)

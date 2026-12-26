@@ -35,7 +35,13 @@ class TransactionNotificationListener : NotificationListenerService() {
         destroyed = false
         Log.i("SmartMoneyVoice", "Notification listener connected")
         try {
-            registerReceiver(batteryReceiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            registerReceiver(batteryReceiver, android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_BATTERY_CHANGED)
+                addAction(android.content.Intent.ACTION_BATTERY_LOW)
+                addAction(android.content.Intent.ACTION_BATTERY_OKAY)
+                addAction(android.content.Intent.ACTION_POWER_CONNECTED)
+                addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+            })
             batteryReceiverRegistered = true
         } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to register battery monitor", e) }
     }
@@ -283,6 +289,7 @@ class TransactionNotificationListener : NotificationListenerService() {
 
     override fun onDestroy() {
         destroyed = true
+        if (batteryReceiverRegistered) { try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}; batteryReceiverRegistered = false }
         executor.shutdownNow()
         mainHandler.post {
             try { activePlayer?.release() } catch (_: Exception) {}

@@ -22,16 +22,22 @@ class MainActivity : Activity() {
             setPadding(pad, pad * 2, pad, pad)
             setBackgroundResource(R.drawable.mitra_abadi_background)
         }
+        root.addView(ImageView(this).apply {
+            setImageResource(R.drawable.mitra_abadi_icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams((104 * resources.displayMetrics.density).toInt(), (104 * resources.displayMetrics.density).toInt()).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL }
+            contentDescription = "Logo Mitra Abadi Transport"
+        })
         root.addView(TextView(this).apply {
             text = "MITRA ABADI"
             textSize = 27f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(0xFF14233B.toInt())
+            setTextColor(0xFFE8B94F.toInt())
         })
         root.addView(TextView(this).apply {
             text = "TRANSPORT • SMART TRANSACTION ANNOUNCER\nAsisten notifikasi transaksi dengan suara perempuan Indonesia."
             textSize = 15f
-            setTextColor(0xFF53627A.toInt())
+            setTextColor(0xFFF1F5FB.toInt())
             setPadding(0, 4, 0, pad)
         })
         val status = TextView(this).apply {

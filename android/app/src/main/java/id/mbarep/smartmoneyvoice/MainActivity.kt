@@ -20,7 +20,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad * 2, pad, pad)
-            setBackgroundColor(0xFFF5F7FB.toInt())
+            setBackgroundResource(R.drawable.mitra_abadi_background)
         }
         root.addView(TextView(this).apply {
             text = "MITRA ABADI"
@@ -175,7 +175,7 @@ class MainActivity : Activity() {
                 }
                 connection = conn
                 conn.outputStream.use {
-                    it.write(JSONObject().put("text", "Halo, ini tes suara Smart Money Voice. Notifikasi transaksi Anda akan dibacakan dengan jelas.").toString().toByteArray(Charsets.UTF_8))
+                    it.write(JSONObject().put("text", "Halo, ini tes suara Mitra Abadi Transport. Notifikasi transaksi Anda akan dibacakan dengan jelas.").toString().toByteArray(Charsets.UTF_8))
                 }
                 if (conn.responseCode !in 200..299) {
                     val code = conn.responseCode

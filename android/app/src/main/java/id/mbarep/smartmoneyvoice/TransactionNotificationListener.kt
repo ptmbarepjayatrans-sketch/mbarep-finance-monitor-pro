@@ -18,6 +18,7 @@ class TransactionNotificationListener : NotificationListenerService() {
         val selected = prefs.getStringSet("selected_packages", emptySet()).orEmpty()
         if (selected.isEmpty() || !selected.contains(sbn.packageName)) return
         if (!prefs.getBoolean("online_voice_consent", false)) return
+        if (!prefs.getBoolean("voice_enabled", true)) return
         val endpoint = prefs.getString("voice_endpoint", "").orEmpty()
         if (!endpoint.startsWith("https://")) return
 

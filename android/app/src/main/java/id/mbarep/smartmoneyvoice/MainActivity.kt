@@ -86,7 +86,7 @@ class MainActivity : Activity() {
         val endpoint = EditText(this).apply {
             hint = "Alamat HTTPS Worker AI Voice"
             setSingleLine(true)
-            setText(prefs.getString("voice_endpoint", ""))
+            setText(prefs.getString("voice_endpoint", "https://smart-money-voice-neural.ptmbarepjayatrans.workers.dev"))
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         root.addView(endpoint)

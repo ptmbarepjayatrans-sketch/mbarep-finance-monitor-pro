@@ -176,7 +176,7 @@ class MainActivity : Activity() {
             if (pkg == packageName) null else Triple(pkg, info.loadLabel(packageManager).toString(), info)
         }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
         apps.forEach { (pkg, label, _) ->
-            val defaultChecked = saved?.contains(pkg) ?: preferred.any { pkg.contains(it, true) }
+            val defaultChecked = saved?.contains(pkg) ?: true
             val check = CheckBox(this).apply {
                 text = label
                 textSize = 14f
@@ -221,31 +221,48 @@ class MainActivity : Activity() {
                         val raw = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                         val payload = JSONObject(raw)
                         val provider = payload.optInt("provider_status", 0)
-                        if (provider > 0) " ElevenLabs HTTP $provider." else " " + payload.optString("error", "")
+                        if (provider > 0) " Penyedia suara HTTP $provider." else " " + payload.optString("error", "")
                     } catch (_: Exception) { "" }
                     runOnUiThread { Toast.makeText(this, "Layanan suara gagal (HTTP $code).$detail", Toast.LENGTH_LONG).show() }
                     return@Thread
                 }
-                val audio = conn.inputStream.use { it.readBytes() }
-                if (audio.isEmpty() || audio.size > 8 * 1024 * 1024) throw IllegalStateException("Audio tidak valid")
+                val contentType = conn.contentType.orEmpty().lowercase()
+                if (!contentType.startsWith("audio/mpeg") && !contentType.startsWith("audio/mp3")) {
+                    throw IllegalStateException("Respons bukan audio MP3")
+                }
+                val audio = java.io.ByteArrayOutputStream()
+                conn.inputStream.use { input ->
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 8 * 1024 * 1024) throw IllegalStateException("Audio terlalu besar")
+                        audio.write(buffer, 0, count)
+                    }
+                }
+                if (audio.size() == 0) throw IllegalStateException("Audio tidak valid")
                 val file = java.io.File(cacheDir, "voice-test.mp3")
-                file.writeBytes(audio)
+                file.writeBytes(audio.toByteArray())
                 runOnUiThread {
                     try {
                         val player = android.media.MediaPlayer()
                         player.setDataSource(file.absolutePath)
+                        player.setOnPreparedListener {
+                            it.start()
+                            Toast.makeText(this, "Tes suara diputar.", Toast.LENGTH_SHORT).show()
+                        }
                         player.setOnCompletionListener { it.release(); file.delete() }
                         player.setOnErrorListener { mp, _, _ -> mp.release(); file.delete(); true }
-                        player.prepare()
-                        player.start()
-                        Toast.makeText(this, "Tes suara diputar.", Toast.LENGTH_SHORT).show()
+                        player.prepareAsync()
                     } catch (e: Exception) {
                         file.delete()
                         Toast.makeText(this, "Audio tes gagal diputar.", Toast.LENGTH_LONG).show()
                     }
                 }
             } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this, "Tidak dapat menghubungi layanan suara AI.", Toast.LENGTH_LONG).show() }
+                runOnUiThread { Toast.makeText(this, "Tes suara gagal: ${e.message ?: "koneksi bermasalah"}", Toast.LENGTH_LONG).show() }
             } finally {
                 connection?.disconnect()
             }

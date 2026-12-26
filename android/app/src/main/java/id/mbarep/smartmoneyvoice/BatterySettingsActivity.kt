@@ -38,6 +38,7 @@ class BatterySettingsActivity : Activity() {
         root.addView(panel)
         val options = listOf(
             Triple("battery_low", "Baterai lemah", "Peringatan saat baterai mulai rendah"),
+            Triple("battery_warning_20", "Baterai rendah (20% atau kurang)", "Peringatan awal sebelum baterai kritis"),
             Triple("battery_critical", "Baterai kritis (10% atau kurang)", "Peringatan darurat baterai"),
             Triple("battery_okay", "Baterai kembali normal", "Saat kondisi baterai pulih"),
             Triple("battery_full", "Baterai penuh (100%)", "Ingatkan untuk melepas charger"),
@@ -58,7 +59,7 @@ class BatterySettingsActivity : Activity() {
             panel.addView(item)
         }
         root.addView(TextView(this).apply {
-            text = "Notifikasi baterai menggunakan notifikasi Android dan suara notifikasi perangkat. Untuk peringatan baterai penuh, layanan pemantau notifikasi perlu tetap diizinkan Android berjalan."
+            text = "Semua peringatan baterai dibacakan dengan suara perempuan AI yang sama seperti pengumuman transaksi, diawali bunyi penanda. Aktifkan izin notifikasi dan persetujuan suara online. Peringatan 20% dan 10% hanya diumumkan sekali sampai daya naik kembali."
             textSize = 12f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, pad, 0, pad)

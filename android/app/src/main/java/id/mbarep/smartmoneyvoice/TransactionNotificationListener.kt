@@ -67,7 +67,7 @@ class TransactionNotificationListener : NotificationListenerService() {
         if (rawText.isBlank()) return
 
         val lower = rawText.lowercase()
-        val transactionWords = listOf("transfer", "diterima", "berhasil", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "rp", "saldo", "menerima", "mengirim", "dibayar", "penerimaan", "mutasi", "payment")
+        val transactionWords = listOf("transfer", "diterima", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "menerima", "mengirim", "dibayar", "penerimaan", "mutasi", "payment")
         if (transactionWords.none { lower.contains(it) }) return
 
         val sensitivePatterns = listOf(
@@ -75,6 +75,9 @@ class TransactionNotificationListener : NotificationListenerService() {
             Regex("\\b(?:kode|code|otp)\\s*[:=-]?\\s*\\d{4,8}\\b", RegexOption.IGNORE_CASE)
         )
         if (sensitivePatterns.any { it.containsMatchIn(rawText) }) return
+
+        // Replace recognized transaction alerts from selected banking apps with our single unified alert.
+        try { cancelNotification(sbn.key) } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to dismiss source transaction notification", e) }
 
         val bank = detectBankName(rawText, sbn.packageName)
         val amount = extractAmount(rawText)

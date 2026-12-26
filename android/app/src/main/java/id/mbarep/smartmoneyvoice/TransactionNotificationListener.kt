@@ -77,8 +77,14 @@ class TransactionNotificationListener : NotificationListenerService() {
             .trim()
         val amountSentence = amount?.let { "Nominal ${it} rupiah." }.orEmpty()
         val detailSentence = details.takeIf { it.isNotBlank() && it.lowercase() != bank.lowercase() }
-            ?.let { "Rincian: $it." }.orEmpty()
-        val spoken = "$direction dari $bank. $amountSentence $detailSentence".replace(Regex("\\s+"), " ").trim().take(600)
+            ?.let { "Informasi pembayaran: $it." }.orEmpty()
+        val opening = when {
+            incoming -> "Pembayaran diterima."
+            outgoing -> "Transaksi berhasil diproses."
+            else -> "Ada pemberitahuan transaksi."
+        }
+        val spoken = "Cring. $opening Sumber pembayaran $bank. $amountSentence $detailSentence"
+            .replace(Regex("\\s+"), " ").trim().take(600)
 
         val key = "${sbn.packageName}:${rawText.lowercase().hashCode()}"
         val now = System.currentTimeMillis()

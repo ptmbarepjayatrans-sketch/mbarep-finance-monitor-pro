@@ -437,8 +437,13 @@ Path:speech.config\r
 {"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"true"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r
 `;
 }
-function buildSsmlMessage(requestId, voice, text) {
-  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='id-ID'><voice name='${voice}'><prosody pitch='+1Hz' rate='-3%' volume='+0%'>${escapeXml(
+function buildSsmlMessage(requestId, voice, text, voiceSettings = {}) {
+  const speed = Number.isFinite(Number(voiceSettings.speed)) ? Math.max(0.7, Math.min(1.2, Number(voiceSettings.speed))) : 0.94;
+  const pitch = Number.isFinite(Number(voiceSettings.pitch)) ? Math.max(-5, Math.min(5, Number(voiceSettings.pitch))) : 1;
+  const ratePercent = Math.round((speed - 1) * 100);
+  const rate = (ratePercent >= 0 ? "+" : "") + ratePercent + "%";
+  const pitchValue = (pitch >= 0 ? "+" : "") + pitch + "Hz";
+  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='id-ID'><voice name='${voice}'><prosody pitch='${pitchValue}' rate='${rate}' volume='+0%'>${escapeXml(
     removeInvalidXmlCharacters(text)
   )}</prosody></voice></speak>`;
   return `X-RequestId:${requestId}\r
@@ -513,7 +518,7 @@ function toError(error) {
   }
   return new Error(String(error));
 }
-function createReadableAudioStream(socket, text, voice, requestId) {
+function createReadableAudioStream(socket, text, voice, requestId, voiceSettings = {}) {
   let controllerRef = null;
   let audioReceived = false;
   let settled = false;
@@ -614,7 +619,7 @@ function createReadableAudioStream(socket, text, voice, requestId) {
       socket.addEventListener("error", onError);
       socket.accept();
       socket.send(buildSpeechConfigMessage());
-      socket.send(buildSsmlMessage(requestId, voice, text));
+      socket.send(buildSsmlMessage(requestId, voice, text, voiceSettings));
     },
     cancel(reason) {
       cleanup();
@@ -626,7 +631,7 @@ function createReadableAudioStream(socket, text, voice, requestId) {
     }
   });
 }
-async function createAudioStream({ text, voice }, runtime = defaultRuntime()) {
+async function createAudioStream({ text, voice, voiceSettings }, runtime = defaultRuntime()) {
   const secMsGec = generateSecMsGec(TRUSTED_CLIENT_TOKEN);
   const connectionId = makeConnectionId(runtime);
   const websocketUrl = buildSynthesisUrl(secMsGec, connectionId);
@@ -643,7 +648,8 @@ async function createAudioStream({ text, voice }, runtime = defaultRuntime()) {
     response.webSocket,
     text,
     normalizeVoiceName(voice ?? DEFAULT_VOICE),
-    makeConnectionId(runtime)
+    makeConnectionId(runtime),
+    voiceSettings
   );
 }
 async function getVoices(runtime = defaultRuntime()) {
@@ -672,7 +678,8 @@ function parseBody(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new Error("request body must be an object");
   }
-  const { text, voice } = body;
+  const text = body.text;
+  const voice = body.voiceId ?? body.voice;
   if (typeof text !== "string" || text.trim().length === 0) {
     throw new Error("text is required");
   }
@@ -684,9 +691,11 @@ function parseBody(body) {
       throw new Error("voice must be a non-empty string");
     }
   }
+  const voiceSettings = body.voiceSettings && typeof body.voiceSettings === "object" ? body.voiceSettings : {};
   return {
     text: text.trim(),
-    voice: typeof voice === "string" ? voice.trim() : voice
+    voice: typeof voice === "string" ? voice.trim() : voice,
+    voiceSettings
   };
 }
 async function primeAudioStream(stream) {
@@ -839,13 +848,11 @@ async function handleTtsHealth(request, timeoutMs = PROBE_TIMEOUT_MS) {
 
 // src/handlers/voices.ts
 async function handleVoices() {
-  try {
-    const voices = await getVoices();
-    return json({ voices });
-  } catch (error) {
-    console.error("voice list fetch failed", error);
-    return errorResponse(502, "TTS_UPSTREAM_ERROR", "failed to fetch voices");
-  }
+  const voices = [
+    { voice_id: "id-ID-GadisNeural", name: "Gadis Neural • Perempuan Indonesia", labels: { gender: "female", accent: "Indonesia", language: "id-ID" } },
+    { voice_id: "id-ID-ArdiNeural", name: "Ardi Neural • Laki-laki Indonesia", labels: { gender: "male", accent: "Indonesia", language: "id-ID" } }
+  ];
+  return json({ voices });
 }
 
 // src/index.ts

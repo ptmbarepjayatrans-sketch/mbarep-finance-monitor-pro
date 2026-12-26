@@ -7,7 +7,9 @@
         </intent>
     </queries>
     <application
-        android:theme="@style/AppTheme"\n        android:icon="@drawable/mitra_abadi_icon"\n        android:roundIcon="@drawable/mitra_abadi_icon"
+        android:theme="@style/AppTheme"
+        android:icon="@drawable/mitra_abadi_icon"
+        android:roundIcon="@drawable/mitra_abadi_icon"
         android:label="Mitra Abadi Transport"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">

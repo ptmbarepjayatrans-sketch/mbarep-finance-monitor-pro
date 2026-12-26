@@ -29,8 +29,7 @@ class MainActivity : Activity() {
             setTextColor(0xFF14233B.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "TRANSPORT • SMART TRANSACTION ANNOUNCER\
-Asisten notifikasi transaksi dengan suara perempuan Indonesia."
+            text = "TRANSPORT • SMART TRANSACTION ANNOUNCER\nAsisten notifikasi transaksi dengan suara perempuan Indonesia."
             textSize = 15f
             setTextColor(0xFF53627A.toInt())
             setPadding(0, 4, 0, pad)

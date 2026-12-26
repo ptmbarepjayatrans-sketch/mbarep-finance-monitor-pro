@@ -64,12 +64,26 @@ class MainActivity : Activity() {
         val appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(appList)
         populateApps(appList, pad)
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val selectAll = Button(this@MainActivity).apply {
+                text = "PILIH SEMUA"
+                setOnClickListener { appChecks.values.forEach { it.isChecked = true } }
+            }
+            val clearAll = Button(this@MainActivity).apply {
+                text = "HAPUS PILIHAN"
+                setOnClickListener { appChecks.values.forEach { it.isChecked = false } }
+            }
+            addView(selectAll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(clearAll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        })
         root.addView(Button(this).apply {
             text = "SIMPAN APLIKASI PILIHAN"
             setOnClickListener {
                 val selected = appChecks.filterValues { it.isChecked }.keys
                 prefs.edit().putStringSet("selected_packages", selected.toSet()).apply()
                 Toast.makeText(this@MainActivity, "${selected.size} aplikasi dipilih.", Toast.LENGTH_SHORT).show()
+                updateStatus(status)
             }
         })
         root.addView(TextView(this).apply {
@@ -132,6 +146,23 @@ class MainActivity : Activity() {
         })
         setContentView(ScrollView(this).apply { addView(root) })
         updateStatus(status)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val status = findStatusView()
+        if (status != null) updateStatus(status)
+    }
+
+    private fun findStatusView(): TextView? {
+        fun search(view: android.view.View): TextView? {
+            if (view is TextView && view.text.toString().startsWith("Akses notifikasi:")) return view
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) search(view.getChildAt(i))?.let { return it }
+            }
+            return null
+        }
+        return search(window.decorView)
     }
 
     @Suppress("DEPRECATION")

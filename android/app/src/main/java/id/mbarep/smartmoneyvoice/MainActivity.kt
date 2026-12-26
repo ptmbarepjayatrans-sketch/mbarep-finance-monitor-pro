@@ -56,6 +56,10 @@ class MainActivity : Activity() {
             text = "IZINKAN BERJALAN DI LATAR BELAKANG"
             setOnClickListener { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         })
+        root.addView(Button(this).apply {
+            text = "🔋  PENGATURAN BATTERY GUARD"
+            setOnClickListener { startActivity(Intent(this@MainActivity, BatterySettingsActivity::class.java)) }
+        })
         root.addView(TextView(this).apply {
             text = "Layanan notifikasi tetap bekerja saat aplikasi ditutup. Di OPPO, izinkan penggunaan baterai tanpa pembatasan dan aktifkan mulai otomatis jika tersedia."
             textSize = 12f

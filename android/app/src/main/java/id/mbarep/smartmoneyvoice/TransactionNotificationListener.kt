@@ -1,6 +1,12 @@
 package id.mbarep.smartmoneyvoice
 
 import android.service.notification.NotificationListenerService
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.media.AudioManager
@@ -105,7 +111,46 @@ class TransactionNotificationListener : NotificationListenerService() {
             recent.filterValues { now - it > 10 * 60_000L }.keys.toList().forEach { recent.remove(it) }
             while (recent.size > 200) recent.remove(recent.keys.first())
         }
+        showSingleNotification(
+            if (incoming) "Pembayaran diterima • $bank" else if (outgoing) "Transaksi diproses • $bank" else "Pembaruan transaksi • $bank",
+            listOf(amount?.let { "Nominal Rp $it" }, details.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" • ").ifBlank { "Ketuk untuk melihat aplikasi." }
+        )
         executor.execute { requestAiVoice(endpoint, spoken) }
+    }
+
+
+    private fun showSingleNotification(title: String, message: String) {
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "smart_money_single_alert"
+        if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(channelId) == null) {
+            manager.createNotificationChannel(NotificationChannel(
+                channelId, "Notifikasi Mitra Abadi", NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Satu notifikasi terbaru untuk transaksi dan peringatan perangkat"
+                enableVibration(true)
+            })
+        }
+        val openApp = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId)
+            else Notification.Builder(this)
+        manager.notify(SINGLE_ALERT_NOTIFICATION_ID, builder
+            .setSmallIcon(R.drawable.mitra_abadi_icon)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(Notification.BigTextStyle().bigText(message))
+            .setContentIntent(openApp)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setPriority(Notification.PRIORITY_HIGH)
+            .build())
+    }
+
+    companion object {
+        const val SINGLE_ALERT_NOTIFICATION_ID = 88901
     }
 
     private fun detectBankName(text: String, packageName: String): String {

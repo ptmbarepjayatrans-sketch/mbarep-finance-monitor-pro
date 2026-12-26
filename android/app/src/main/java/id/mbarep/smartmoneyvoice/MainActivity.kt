@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.*
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
@@ -74,6 +77,12 @@ class MainActivity : Activity() {
             setPadding(0, pad / 2, 0, pad / 2)
         }
         root.addView(consent)
+        val voiceEnabled = CheckBox(this).apply {
+            text = "Pembacaan suara aktif (hapus centang untuk jeda)"
+            isChecked = prefs.getBoolean("voice_enabled", true)
+            setPadding(0, 0, 0, pad / 2)
+        }
+        root.addView(voiceEnabled)
         val endpoint = EditText(this).apply {
             hint = "Alamat HTTPS Worker AI Voice"
             setSingleLine(true)
@@ -90,8 +99,18 @@ class MainActivity : Activity() {
                     return@setOnClickListener
                 }
                 prefs.edit().putBoolean("online_voice_consent", consent.isChecked)
+                    .putBoolean("voice_enabled", voiceEnabled.isChecked)
                     .putString("voice_endpoint", if (consent.isChecked) url else "").apply()
                 Toast.makeText(this@MainActivity, "Pengaturan suara disimpan.", Toast.LENGTH_SHORT).show()
+            }
+        })
+        root.addView(Button(this).apply {
+            text = "Tes suara wanita"
+            setOnClickListener {
+                val url = endpoint.text.toString().trim()
+                if (!consent.isChecked || !url.startsWith("https://")) {
+                    Toast.makeText(this@MainActivity, "Aktifkan persetujuan dan simpan alamat Worker HTTPS terlebih dahulu.", Toast.LENGTH_LONG).show()
+                } else testVoice(url)
             }
         })
         root.addView(Button(this).apply {
@@ -137,6 +156,54 @@ class MainActivity : Activity() {
         val active = enabled.contains(packageName)
         val selected = prefs.getStringSet("selected_packages", emptySet())?.size ?: 0
         val voice = prefs.getBoolean("online_voice_consent", false) && prefs.getString("voice_endpoint", "").orEmpty().startsWith("https://")
-        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nAplikasi dipantau: $selected\nLayanan suara AI: ${if (voice) "alamat tersimpan" else "belum dikonfigurasi"}"
+        val enabledVoice = prefs.getBoolean("voice_enabled", true)
+        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nAplikasi dipantau: $selected\nLayanan suara AI: ${if (voice) "alamat tersimpan" else "belum dikonfigurasi"}\nPembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
+    }
+
+    private fun testVoice(endpoint: String) {
+        Toast.makeText(this, "Menghubungi layanan suara AI…", Toast.LENGTH_SHORT).show()
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12000
+                    readTimeout = 30000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "audio/mpeg")
+                }
+                connection.outputStream.use {
+                    it.write(JSONObject().put("text", "Halo, ini tes suara Smart Money Voice. Notifikasi transaksi Anda akan dibacakan dengan jelas.").toString().toByteArray(Charsets.UTF_8))
+                }
+                if (connection.responseCode !in 200..299) {
+                    val code = connection.responseCode
+                    runOnUiThread { Toast.makeText(this, "Layanan suara belum siap (HTTP $code).", Toast.LENGTH_LONG).show() }
+                    return@Thread
+                }
+                val audio = connection.inputStream.use { it.readBytes() }
+                if (audio.isEmpty() || audio.size > 8 * 1024 * 1024) throw IllegalStateException("Audio tidak valid")
+                val file = java.io.File(cacheDir, "voice-test.mp3")
+                file.writeBytes(audio)
+                runOnUiThread {
+                    try {
+                        val player = android.media.MediaPlayer()
+                        player.setDataSource(file.absolutePath)
+                        player.setOnCompletionListener { it.release(); file.delete() }
+                        player.setOnErrorListener { mp, _, _ -> mp.release(); file.delete(); true }
+                        player.prepare()
+                        player.start()
+                        Toast.makeText(this, "Tes suara diputar.", Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        file.delete()
+                        Toast.makeText(this, "Audio tes gagal diputar.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "Tidak dapat menghubungi layanan suara AI.", Toast.LENGTH_LONG).show() }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
     }
 }

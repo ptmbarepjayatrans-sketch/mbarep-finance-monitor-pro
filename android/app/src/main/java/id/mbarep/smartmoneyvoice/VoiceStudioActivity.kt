@@ -14,11 +14,8 @@ class VoiceStudioActivity : Activity() {
     private val voices = mutableListOf<Voice>()
     private lateinit var spinner: Spinner
     private lateinit var status: TextView
-    private lateinit var stability: SeekBar
-    private lateinit var similarity: SeekBar
-    private lateinit var style: SeekBar
     private lateinit var speed: SeekBar
-    private lateinit var boost: CheckBox
+    private lateinit var pitch: SeekBar
     private lateinit var endpoint: String
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,15 +56,8 @@ class VoiceStudioActivity : Activity() {
             textSize = 12f; setTextColor(0xFFB8C5D9.toInt())
         })
         heading("PENGATURAN KARAKTER SUARA")
-        stability = addSlider(root, "Stabilitas", prefs.getInt("voice_stability", 42), 100, false)
-        similarity = addSlider(root, "Kemiripan karakter", prefs.getInt("voice_similarity", 86), 100, false)
-        style = addSlider(root, "Ekspresi dan intonasi", prefs.getInt("voice_style", 35), 100, false)
         speed = addSlider(root, "Kecepatan bicara", prefs.getInt("voice_speed", 24), 50, true)
-        boost = CheckBox(this).apply {
-            text = "Speaker Boost – kejernihan suara"
-            setTextColor(0xFFDCE6F5.toInt()); isChecked = prefs.getBoolean("voice_speaker_boost", true)
-        }
-        root.addView(boost)
+        pitch = addSlider(root, "Tinggi-rendah nada suara", prefs.getInt("voice_pitch", 6), 10, false, true)
         root.addView(Button(this).apply {
             text = "SIMPAN PROFIL SUARA"
             setOnClickListener {
@@ -93,7 +83,7 @@ class VoiceStudioActivity : Activity() {
             setOnClickListener { loadVoices() }
         })
         root.addView(TextView(this).apply {
-            text = "Suara neural dapat terdengar sangat alami, tetapi tidak ada sistem yang dapat menjamin kemiripan 100% dengan manusia. Kualitas bergantung pada pilihan suara, model, koneksi, dan kuota akun."
+            text = "Suara neural Indonesia dapat terdengar alami. Atur kecepatan dan tinggi-rendah nada untuk menemukan karakter yang paling nyaman. Kualitas suara tetap bergantung pada model penyedia dan koneksi internet."
             textSize = 12f; setTextColor(0xFFB8C5D9.toInt()); setPadding(0, pad, 0, pad)
         })
         root.addView(Button(this).apply { text = "KEMBALI"; setOnClickListener { finish() } })
@@ -101,19 +91,19 @@ class VoiceStudioActivity : Activity() {
         loadVoices()
     }
 
-    private fun addSlider(root: LinearLayout, label: String, initial: Int, max: Int, isSpeed: Boolean): SeekBar {
+    private fun addSlider(root: LinearLayout, label: String, initial: Int, max: Int, isSpeed: Boolean, isPitch: Boolean = false): SeekBar {
         root.addView(TextView(this).apply {
             text = label; textSize = 14f; setTextColor(0xFFDCE6F5.toInt()); setPadding(0, 10, 0, 0)
         })
         val bar = SeekBar(this).apply { this.max = max; progress = initial.coerceIn(0, max) }
         val value = TextView(this).apply {
-            text = if (isSpeed) String.format(java.util.Locale.US, "%.2f x", 0.7 + progress * 0.01) else "$progress%"
+            text = when { isSpeed -> String.format(java.util.Locale.US, "%.2f x", 0.7 + progress * 0.01); isPitch -> (progress - 5).toString() + " Hz"; else -> "$progress%" }
             setTextColor(0xFFE8B94F.toInt())
         }
         root.addView(bar); root.addView(value)
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                value.text = if (isSpeed) String.format(java.util.Locale.US, "%.2f x", 0.7 + progress * 0.01) else "$progress%"
+                value.text = when { isSpeed -> String.format(java.util.Locale.US, "%.2f x", 0.7 + progress * 0.01); isPitch -> (progress - 5).toString() + " Hz"; else -> "$progress%" }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -124,11 +114,8 @@ class VoiceStudioActivity : Activity() {
     private fun saveProfile() {
         val selected = voices.getOrNull(spinner.selectedItemPosition)
         prefs.edit().putString("voice_id", selected?.id ?: "")
-            .putInt("voice_stability", stability.progress)
-            .putInt("voice_similarity", similarity.progress)
-            .putInt("voice_style", style.progress)
             .putInt("voice_speed", speed.progress)
-            .putBoolean("voice_speaker_boost", boost.isChecked).apply()
+            .putInt("voice_pitch", pitch.progress).apply()
     }
 
     private fun loadVoices() {

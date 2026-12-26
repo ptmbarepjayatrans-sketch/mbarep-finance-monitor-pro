@@ -1,0 +1,28 @@
+name: Verify Indonesian neural voice Worker
+on:
+  push:
+    paths:
+      - ".github/workflows/test-edge-neural-voice.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Worker health
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error "https://smart-money-voice-neural.ptmbarepjayatrans.workers.dev/health"
+      - name: Verify GadisNeural produces MP3 audio
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error             "https://smart-money-voice-neural.ptmbarepjayatrans.workers.dev/health/tts?voice=id-ID-GadisNeural"             --output tts-health.json
+          cat tts-health.json
+          grep -q '"ok":true' tts-health.json
+          curl --fail --silent --show-error             -H "Content-Type: application/json"             -d '{"text":"Tes suara. Transaksi masuk sebesar seratus ribu rupiah.","voice":"id-ID-GadisNeural"}'             -D audio-headers.txt             -o sample.mp3             "https://smart-money-voice-neural.ptmbarepjayatrans.workers.dev/"
+          grep -qi '^content-type: audio/mpeg' audio-headers.txt
+          test "$(wc -c < sample.mp3)" -gt 1000
+          file sample.mp3
+          sha256sum sample.mp3

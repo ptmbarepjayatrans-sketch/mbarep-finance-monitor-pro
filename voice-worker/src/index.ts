@@ -26,7 +26,7 @@ export default {
       if (!text) return json({ error: "Text is required" }, 400, env);
       if (text.length > 600) return json({ error: "Text too long" }, 413, env);
       if (/\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\b/i.test(text) ||
-          /\b(?:kode|code|otp)\\s*[:=-]?\\s*\\d{4,8}\b/i.test(text)) {
+          /\b(?:kode|code|otp)\s*[:=-]?\s*\d{4,8}\b/i.test(text)) {
         return json({ error: "Sensitive credential-like text blocked" }, 400, env);
       }
 

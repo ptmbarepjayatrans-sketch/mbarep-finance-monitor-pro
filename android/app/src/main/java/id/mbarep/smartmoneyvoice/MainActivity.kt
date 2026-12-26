@@ -62,6 +62,16 @@ class MainActivity : Activity() {
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, 4, 0, pad)
         })
+        root.addView(Button(this).apply {
+            text = "IZINKAN BERJALAN DI LATAR BELAKANG"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        })
+        root.addView(TextView(this).apply {
+            text = "Layanan notifikasi tetap bekerja saat aplikasi ditutup. Di OPPO, izinkan penggunaan baterai tanpa pembatasan dan aktifkan mulai otomatis jika tersedia."
+            textSize = 12f
+            setTextColor(0xFFB8C5D9.toInt())
+            setPadding(0, 4, 0, pad)
+        })
         root.addView(TextView(this).apply {
             text = "PANTAU NOTIFIKASI TRANSAKSI"
             textSize = 18f
@@ -73,7 +83,7 @@ class MainActivity : Activity() {
             textSize = 13f
             setTextColor(0xFFB8C5D9.toInt())
         })
-        val appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, pad / 2); setBackgroundResource(R.drawable.mitra_abadi_panel) }
         root.addView(appList)
         populateApps(appList, pad)
         root.addView(LinearLayout(this).apply {

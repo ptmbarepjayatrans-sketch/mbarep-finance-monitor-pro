@@ -5,12 +5,16 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android-apk.yml"
+concurrency:
+  group: smart-money-voice-android-build
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 17
@@ -29,7 +33,7 @@ jobs:
         run: sdkmanager --list_installed
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug
       - name: Verify APK output
         run: test -s android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK

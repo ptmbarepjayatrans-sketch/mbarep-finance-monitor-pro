@@ -54,7 +54,10 @@ export default {
           })
         }
       );
-      if (!upstream.ok) return json({ error: "Neural voice provider error" }, 502, env);
+      if (!upstream.ok) {
+        // Expose only the upstream HTTP status for diagnosis; never return provider body or credentials.
+        return json({ error: "Neural voice provider rejected the request", provider_status: upstream.status }, 502, env);
+      }
       return new Response(upstream.body, {
         status: 200,
         headers: {
@@ -65,8 +68,9 @@ export default {
           "X-Content-Type-Options": "nosniff"
         }
       });
-    } catch {
-      return json({ error: "Invalid request" }, 400, env);
+    } catch (error) {
+      // Do not log or return request text, credentials, or provider response bodies.
+      return json({ error: "Voice service could not reach the provider", diagnostic: error instanceof Error ? error.name : "UnknownError" }, 503, env);
     }
   }
 };

@@ -7,6 +7,16 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import android.media.MediaPlayer
+import android.media.ToneGenerator
+import android.media.AudioManager
+import android.util.Log
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
 
 class BatteryAlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -18,7 +28,7 @@ class BatteryAlertReceiver : BroadcastReceiver() {
             Intent.ACTION_BATTERY_LOW -> if (prefs.getBoolean("battery_low", true)) Pair("Baterai lemah", "Baterai perangkat mulai lemah. Segera isi daya.") else null
             Intent.ACTION_BATTERY_OKAY -> if (prefs.getBoolean("battery_okay", true)) Pair("Baterai kembali normal", "Kondisi baterai sudah kembali normal.") else null
             Intent.ACTION_POWER_CONNECTED -> if (prefs.getBoolean("battery_charging", true)) Pair("Pengisian daya dimulai", "Charger telah terhubung. Pengisian daya dimulai.") else null
-            Intent.ACTION_POWER_DISCONNECTED -> if (prefs.getBoolean("battery_unplugged", true)) Pair("Charger dilepas", "Kabel pengisi daya telah dicabut.") else null
+            Intent.ACTION_POWER_DISCONNECTED -> if (prefs.getBoolean("battery_unplugged", true)) Pair("Charger dilepas", "Kabel pengisi daya telah dicabut. Perangkat tidak lagi mengisi daya.") else null
             Intent.ACTION_BATTERY_CHANGED -> {
                 if (battery >= 100 && (status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL)
                     && prefs.getBoolean("battery_full", true) && !prefs.getBoolean("battery_full_announced", false)) {
@@ -34,24 +44,98 @@ class BatteryAlertReceiver : BroadcastReceiver() {
             }
             else -> null
         } ?: return
+
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "battery_alerts"
         if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(channelId) == null) {
             manager.createNotificationChannel(NotificationChannel(channelId, "Peringatan baterai", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Peringatan baterai lemah, penuh, dan pengisian daya"
                 enableVibration(true)
-                setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build())
+                setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                    android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build())
             })
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channelId) else Notification.Builder(context)
-        val notification = builder.setSmallIcon(R.drawable.mitra_abadi_icon)
+        manager.notify((action + event.first).hashCode(), builder.setSmallIcon(R.drawable.mitra_abadi_icon)
             .setContentTitle("Mitra Abadi • ${event.first}")
             .setContentText(event.second)
             .setStyle(Notification.BigTextStyle().bigText(event.second))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setPriority(Notification.PRIORITY_HIGH)
-            .build()
-        manager.notify((action + event.first).hashCode(), notification)
+            .build())
+
+        if (!prefs.getBoolean("online_voice_consent", false) || !prefs.getBoolean("voice_enabled", true)) return
+        val endpoint = prefs.getString("voice_endpoint", "").orEmpty()
+        if (!endpoint.startsWith("https://")) return
+        val pending = goAsync()
+        executor.execute {
+            try {
+                val audio = requestAudio(endpoint, "Informasi baterai. ${event.second}")
+                if (audio.isNotEmpty()) {
+                    val file = File(context.cacheDir, "battery-alert-${System.currentTimeMillis()}.mp3")
+                    file.writeBytes(audio)
+                    playBellAndVoice(file)
+                }
+            } catch (e: Exception) {
+                Log.w("SmartMoneyVoice", "Battery voice announcement failed", e)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private fun requestAudio(endpoint: String, text: String): ByteArray {
+        val connection = URL(endpoint).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 12000
+            connection.readTimeout = 30000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "audio/mpeg")
+            connection.outputStream.use { it.write(JSONObject().put("text", text).toString().toByteArray(Charsets.UTF_8)) }
+            if (connection.responseCode !in 200..299) throw IllegalStateException("Voice service HTTP ${connection.responseCode}")
+            val type = connection.contentType.orEmpty().lowercase()
+            if (!type.startsWith("audio/mpeg") && !type.startsWith("audio/mp3")) throw IllegalStateException("Response is not MP3")
+            val out = ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    if (total > 8 * 1024 * 1024) throw IllegalStateException("Audio exceeds size limit")
+                    out.write(buffer, 0, n)
+                }
+            }
+            return out.toByteArray()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun playBellAndVoice(file: File) {
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
+            tone.startTone(ToneGenerator.TONE_PROP_ACK, 260)
+            Thread.sleep(300)
+            tone.release()
+            val player = MediaPlayer()
+            player.setAudioStreamType(AudioManager.STREAM_NOTIFICATION)
+            player.setDataSource(file.absolutePath)
+            player.setOnCompletionListener { it.release(); file.delete() }
+            player.setOnErrorListener { mp, _, _ -> mp.release(); file.delete(); true }
+            player.prepare()
+            player.start()
+        } catch (e: Exception) {
+            file.delete()
+            Log.w("SmartMoneyVoice", "Unable to play battery announcement", e)
+        }
+    }
+
+    companion object {
+        private val executor = Executors.newSingleThreadExecutor()
     }
 }

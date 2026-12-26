@@ -72,11 +72,8 @@ object VoiceAnnouncementManager {
             }
             val prefs = job.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             val voiceSettings = JSONObject()
-                .put("stability", prefs.getInt("voice_stability", 42) / 100.0)
-                .put("similarity_boost", prefs.getInt("voice_similarity", 86) / 100.0)
-                .put("style", prefs.getInt("voice_style", 35) / 100.0)
-                .put("speed", 0.7 + prefs.getInt("voice_speed", 48) / 100.0)
-                .put("use_speaker_boost", prefs.getBoolean("voice_speaker_boost", true))
+                .put("speed", 0.7 + prefs.getInt("voice_speed", 24) / 100.0)
+                .put("pitch", prefs.getInt("voice_pitch", 6) - 5)
             val requestBody = JSONObject()
                 .put("text", job.text)
                 .put("voiceId", prefs.getString("voice_id", ""))

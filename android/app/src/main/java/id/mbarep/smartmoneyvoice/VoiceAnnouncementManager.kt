@@ -25,7 +25,7 @@ import kotlin.math.sin
  * Transaction jobs are served before battery/test jobs; only one MP3 can play at a time.
  */
 object VoiceAnnouncementManager {
-    private data class Job(val context: Context, val endpoint: String, val text: String, val priority: Int)
+    private data class Job(val context: Context, val endpoint: String, val text: String, val priority: Int, val onFinished: (() -> Unit)?)
     private val transactions = LinkedBlockingQueue<Job>()
     private val general = LinkedBlockingQueue<Job>()
     private val main = Handler(Looper.getMainLooper())
@@ -49,9 +49,9 @@ object VoiceAnnouncementManager {
         }, "SmartMoneyVoice-Queue").apply { isDaemon = true }.start()
     }
 
-    fun enqueue(context: Context, endpoint: String, text: String, transaction: Boolean = false) {
+    fun enqueue(context: Context, endpoint: String, text: String, transaction: Boolean = false, onFinished: (() -> Unit)? = null) {
         if (!endpoint.startsWith("https://") || text.isBlank()) return
-        val job = Job(context.applicationContext, endpoint, text.take(600), if (transaction) 1 else 0)
+        val job = Job(context.applicationContext, endpoint, text.take(600), if (transaction) 1 else 0, onFinished)
         if (transaction) transactions.offer(job) else general.offer(job)
         startWorker()
     }
@@ -107,6 +107,7 @@ object VoiceAnnouncementManager {
             file?.delete()
         } finally {
             connection?.disconnect()
+            try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }
         }
     }
 

@@ -8,11 +8,29 @@ const DEFAULT_VOICE_ID = "T7g6fhf5s2l98OTazQvd";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: cors(env) });
-    }
-    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, env);
+    const url = new URL(request.url);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env) });
     if (!env.ELEVENLABS_API_KEY) return json({ error: "Voice provider is not configured" }, 503, env);
+
+    if (url.pathname === "/voices" && request.method === "GET") {
+      try {
+        const catalog = await fetch("https://api.elevenlabs.io/v1/voices", {
+          headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Accept": "application/json" }
+        });
+        if (!catalog.ok) return json({ error: "Voice catalog unavailable", provider_status: catalog.status }, 502, env);
+        const payload = await catalog.json() as { voices?: Array<{ voice_id: string; name: string; category?: string; labels?: Record<string, string>; preview_url?: string }> };
+        const voices = (payload.voices || []).map(v => ({
+          voice_id: v.voice_id, name: v.name, category: v.category || "",
+          labels: v.labels || {}, preview_url: v.preview_url || null
+        }));
+        return json({ voices }, 200, env);
+      } catch {
+        return json({ error: "Voice catalog unavailable" }, 502, env);
+      }
+    }
+
+    if (url.pathname !== "/" && url.pathname !== "/tts") return json({ error: "Not found" }, 404, env);
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, env);
     if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
       return json({ error: "Content-Type must be application/json" }, 415, env);
     }
@@ -20,7 +38,10 @@ export default {
     if (contentLength > 8192) return json({ error: "Request too large" }, 413, env);
 
     try {
-      const body = await request.json() as { text?: unknown };
+      const body = await request.json() as {
+        text?: unknown; voiceId?: unknown;
+        voiceSettings?: { stability?: number; similarity_boost?: number; style?: number; speed?: number; use_speaker_boost?: boolean };
+      };
       if (typeof body.text !== "string") return json({ error: "Text is required" }, 400, env);
       const text = body.text.trim();
       if (!text) return json({ error: "Text is required" }, 400, env);
@@ -30,7 +51,20 @@ export default {
         return json({ error: "Sensitive credential-like text blocked" }, 400, env);
       }
 
-      const voiceId = env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID;
+      const voiceId = typeof body.voiceId === "string" && body.voiceId.trim()
+        ? body.voiceId.trim()
+        : env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID;
+      const raw = body.voiceSettings || {};
+      const clamp = (value: unknown, min: number, max: number, fallback: number) =>
+        typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+      const voiceSettings = {
+        stability: clamp(raw.stability, 0, 1, 0.42),
+        similarity_boost: clamp(raw.similarity_boost, 0, 1, 0.86),
+        style: clamp(raw.style, 0, 1, 0.35),
+        speed: clamp(raw.speed, 0.7, 1.2, 0.94),
+        use_speaker_boost: raw.use_speaker_boost !== false
+      };
+
       const upstream = await fetch(
         "https://api.elevenlabs.io/v1/text-to-speech/" +
           encodeURIComponent(voiceId) +
@@ -42,20 +76,10 @@ export default {
             "Content-Type": "application/json",
             "Accept": "audio/mpeg"
           },
-          body: JSON.stringify({
-            text,
-            model_id: "eleven_multilingual_v2",
-            voice_settings: {
-              stability: 0.38,
-              similarity_boost: 0.82,
-              style: 0.55,
-              use_speaker_boost: true
-            }
-          })
+          body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", voice_settings: voiceSettings })
         }
       );
       if (!upstream.ok) {
-        // Expose only the upstream HTTP status for diagnosis; never return provider body or credentials.
         return json({ error: "Neural voice provider rejected the request", provider_status: upstream.status }, 502, env);
       }
       return new Response(upstream.body, {
@@ -69,7 +93,6 @@ export default {
         }
       });
     } catch (error) {
-      // Do not log or return request text, credentials, or provider response bodies.
       return json({ error: "Voice service could not reach the provider", diagnostic: error instanceof Error ? error.name : "UnknownError" }, 503, env);
     }
   }
@@ -78,7 +101,7 @@ export default {
 function cors(env: Env): HeadersInit {
   return {
     "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Cache-Control": "no-store"
   };

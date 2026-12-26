@@ -2,12 +2,15 @@ package id.mbarep.smartmoneyvoice
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.*
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
+    private val appChecks = mutableMapOf<String, CheckBox>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pad = (18 * resources.displayMetrics.density).toInt()
@@ -20,72 +23,120 @@ class MainActivity : Activity() {
             text = "Smart Money Voice"
             textSize = 28f
             setTextColor(0xFF14233B.toInt())
-            setPadding(0, 0, 0, pad / 2)
         })
         root.addView(TextView(this).apply {
-            text = "Asisten suara transaksi • Bahasa Indonesia"
+            text = "Notifikasi transaksi dibacakan dengan suara AI wanita Indonesia."
             textSize = 15f
             setTextColor(0xFF53627A.toInt())
+            setPadding(0, 4, 0, pad)
         })
         val status = TextView(this).apply {
             textSize = 14f
+            setTextColor(0xFF26364D.toInt())
             setPadding(0, pad, 0, pad)
-            text = "Pembaca notifikasi: periksa izin di bawah."
         }
         root.addView(status)
         root.addView(Button(this).apply {
-            text = "1. Aktifkan akses notifikasi"
+            text = "Aktifkan akses notifikasi"
             setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         })
-        val consent = CheckBox(this).apply {
-            text = "Saya setuju teks notifikasi transaksi yang diperlukan dikirim ke penyedia AI Voice melalui internet untuk dibuat menjadi audio. Saya memahami teks tersebut diproses oleh pihak penyedia."
-            isChecked = prefs.getBoolean("online_voice_consent", false)
-            setPadding(0, pad, 0, pad)
-        }
-        root.addView(consent)
         root.addView(TextView(this).apply {
-            text = "Alamat Worker AI Voice (HTTPS)"
-            textSize = 14f
-            setTextColor(0xFF26364D.toInt())
+            text = "Aplikasi yang dipantau"
+            textSize = 18f
+            setTextColor(0xFF14233B.toInt())
             setPadding(0, pad, 0, 4)
         })
+        root.addView(TextView(this).apply {
+            text = "Pilih aplikasi bank atau dompet digital yang notifikasinya ingin dibacakan."
+            textSize = 13f
+            setTextColor(0xFF667085.toInt())
+        })
+        val appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(appList)
+        populateApps(appList, pad)
+        root.addView(Button(this).apply {
+            text = "Simpan pilihan aplikasi"
+            setOnClickListener {
+                val selected = appChecks.filterValues { it.isChecked }.keys
+                prefs.edit().putStringSet("selected_packages", selected.toSet()).apply()
+                Toast.makeText(this@MainActivity, "${selected.size} aplikasi dipilih.", Toast.LENGTH_SHORT).show()
+            }
+        })
+        root.addView(TextView(this).apply {
+            text = "Suara AI online"
+            textSize = 18f
+            setTextColor(0xFF14233B.toInt())
+            setPadding(0, pad, 0, 4)
+        })
+        val consent = CheckBox(this).apply {
+            text = "Saya setuju teks notifikasi transaksi yang diperlukan dikirim melalui internet ke penyedia suara AI untuk dibuat menjadi audio."
+            isChecked = prefs.getBoolean("online_voice_consent", false)
+            setPadding(0, pad / 2, 0, pad / 2)
+        }
+        root.addView(consent)
         val endpoint = EditText(this).apply {
-            hint = "https://nama-worker.domain.workers.dev"
+            hint = "Alamat HTTPS Worker AI Voice"
             setSingleLine(true)
             setText(prefs.getString("voice_endpoint", ""))
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         root.addView(endpoint)
         root.addView(Button(this).apply {
-            text = "Simpan pengaturan"
+            text = "Simpan pengaturan suara"
             setOnClickListener {
                 val url = endpoint.text.toString().trim()
                 if (consent.isChecked && !url.startsWith("https://")) {
-                    Toast.makeText(this@MainActivity, "Masukkan alamat HTTPS Worker AI Voice yang valid.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "Alamat Worker harus menggunakan HTTPS.", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
-                prefs.edit()
-                    .putBoolean("online_voice_consent", consent.isChecked)
-                    .putString("voice_endpoint", if (consent.isChecked) url else "")
-                    .apply()
-                Toast.makeText(this@MainActivity, "Pengaturan disimpan.", Toast.LENGTH_SHORT).show()
+                prefs.edit().putBoolean("online_voice_consent", consent.isChecked)
+                    .putString("voice_endpoint", if (consent.isChecked) url else "").apply()
+                Toast.makeText(this@MainActivity, "Pengaturan suara disimpan.", Toast.LENGTH_SHORT).show()
             }
         })
         root.addView(Button(this).apply {
-            text = "Periksa status izin"
-            setOnClickListener {
-                val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: ""
-                val listener = enabled.contains(packageName)
-                status.text = if (listener) "Akses notifikasi: AKTIF" else "Akses notifikasi: BELUM AKTIF"
-                Toast.makeText(this@MainActivity, status.text, Toast.LENGTH_LONG).show()
-            }
+            text = "Periksa status akses notifikasi"
+            setOnClickListener { updateStatus(status) }
         })
         root.addView(TextView(this).apply {
-            text = "Privasi: aplikasi hanya dapat membaca isi yang ditampilkan oleh notifikasi. Jangan pernah memasukkan PIN, OTP, kata sandi, atau data login. Suara AI online belum aktif sampai Worker dan kredensial penyedia dikonfigurasi. Aplikasi tidak memakai Google TTS."
+            text = "Privasi: hanya notifikasi dari aplikasi yang Anda pilih yang diproses. Jangan pernah memasukkan PIN, OTP, kata sandi, atau data login. Teks notifikasi dikirim ke layanan AI hanya jika persetujuan aktif dan alamat Worker HTTPS sudah disimpan. Audio diproses sementara dan tidak disimpan sebagai riwayat transaksi."
             textSize = 12f
             setTextColor(0xFF667085.toInt())
             setPadding(0, pad * 2, 0, 0)
         })
         setContentView(ScrollView(this).apply { addView(root) })
+        updateStatus(status)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun populateApps(container: LinearLayout, pad: Int) {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val activities = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        val saved = prefs.getStringSet("selected_packages", null)
+        val preferred = listOf("bca", "bri", "bni", "mandiri", "dana", "ovo", "gopay", "gojek", "shopee", "linkaja", "jago", "blu", "seabank")
+        val apps = activities.mapNotNull { info ->
+            val pkg = info.activityInfo.packageName
+            if (pkg == packageName) null else Triple(pkg, info.loadLabel(packageManager).toString(), info)
+        }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+        apps.forEach { (pkg, label, _) ->
+            val defaultChecked = saved?.contains(pkg) ?: preferred.any { pkg.contains(it, true) }
+            val check = CheckBox(this).apply {
+                text = label
+                textSize = 14f
+                isChecked = defaultChecked
+                setPadding(0, 2, 0, 2)
+            }
+            appChecks[pkg] = check
+            container.addView(check)
+        }
+        if (apps.isEmpty()) container.addView(TextView(this).apply { text = "Daftar aplikasi tidak tersedia pada perangkat ini." })
+    }
+
+    private fun updateStatus(view: TextView) {
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        val active = enabled.contains(packageName)
+        val selected = prefs.getStringSet("selected_packages", emptySet())?.size ?: 0
+        val voice = prefs.getBoolean("online_voice_consent", false) && prefs.getString("voice_endpoint", "").orEmpty().startsWith("https://")
+        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nAplikasi dipantau: $selected\nLayanan suara AI: ${if (voice) "alamat tersimpan" else "belum dikonfigurasi"}"
     }
 }

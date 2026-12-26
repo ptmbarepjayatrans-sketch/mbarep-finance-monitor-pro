@@ -117,19 +117,20 @@ class TransactionNotificationListener : NotificationListenerService() {
             if (incoming) "Pembayaran diterima • $bank" else if (outgoing) "Transaksi diproses • $bank" else "Pembaruan transaksi • $bank",
             listOf(amount?.let { "Nominal Rp $it" }, details.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" • ").ifBlank { "Ketuk untuk melihat aplikasi." }
         )
-        executor.execute { requestAiVoice(endpoint, spoken) }
+        VoiceAnnouncementManager.enqueue(this, endpoint, spoken, transaction = true)
     }
 
 
     private fun showSingleNotification(title: String, message: String) {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "smart_money_single_alert"
+        val channelId = "smart_money_single_alert_v2"
         if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(channelId) == null) {
             manager.createNotificationChannel(NotificationChannel(
                 channelId, "Notifikasi Mitra Abadi", NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Satu notifikasi terbaru untuk transaksi dan peringatan perangkat"
-                enableVibration(true)
+                enableVibration(false)
+                setSound(null, null)
             })
         }
         val openApp = PendingIntent.getActivity(

@@ -123,12 +123,18 @@ object VoiceAnnouncementManager {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             player.setDataSource(file.absolutePath)
             player.setOnPreparedListener { mp ->
-                if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("announce_chime", true)) premiumChime { try { mp.start() } } else try { mp.start() } catch (e: Exception) {
+                val startPlayback = {
+                    try { mp.start() } catch (e: Exception) {
                         Log.w("SmartMoneyVoice", "Unable to start announcement", e)
                         try { mp.release() } catch (_: Exception) {}
                         file.delete()
                         finished()
                     }
+                }
+                if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("announce_chime", true)) {
+                    premiumChime(startPlayback)
+                } else {
+                    startPlayback()
                 }
             }
             player.setOnCompletionListener {

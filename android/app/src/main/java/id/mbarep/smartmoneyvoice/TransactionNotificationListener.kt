@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
 
 class TransactionNotificationListener : NotificationListenerService() {
     private val executor = Executors.newSingleThreadExecutor()
-    private val recent = LinkedHashSet<String>()
+    private val recent = LinkedHashMap<String, Long>()
     private var activePlayer: android.media.MediaPlayer? = null
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -35,12 +35,22 @@ class TransactionNotificationListener : NotificationListenerService() {
         val lower = text.lowercase()
         val transactionWords = listOf("transfer", "diterima", "berhasil", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "rp", "saldo", "menerima", "mengirim", "dibayar", "penerimaan")
         if (transactionWords.none { lower.contains(it) }) return
-        if (Regex("\\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) return
+        // Never speak likely credentials, even if a notification also contains transaction words.
+        val sensitivePatterns = listOf(
+            Regex("\\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\\b", RegexOption.IGNORE_CASE),
+            Regex("\\b(?:kode|code|otp)\\s*[:=-]?\\s*\\d{4,8}\\b", RegexOption.IGNORE_CASE)
+        )
+        if (sensitivePatterns.any { it.containsMatchIn(text) }) return
 
-        val key = "${sbn.packageName}:${sbn.postTime}:${text.hashCode()}"
+        // Notification updates can receive a new postTime despite identical content.
+        val key = "${sbn.packageName}:${text.lowercase().hashCode()}"
+        val now = System.currentTimeMillis()
         synchronized(recent) {
-            if (!recent.add(key)) return
-            while (recent.size > 100) recent.remove(recent.first())
+            val previous = recent[key]
+            if (previous != null && now - previous < 90_000L) return
+            recent[key] = now
+            recent.filterValues { now - it > 10 * 60_000L }.keys.toList().forEach { recent.remove(it) }
+            while (recent.size > 200) recent.remove(recent.keys.first())
         }
         executor.execute { requestAiVoice(endpoint, text) }
     }

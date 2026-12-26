@@ -60,6 +60,10 @@ class MainActivity : Activity() {
             text = "✦  PENGATURAN PREMIUM & BATTERY GUARD"
             setOnClickListener { startActivity(Intent(this@MainActivity, BatterySettingsActivity::class.java)) }
         })
+        root.addView(Button(this).apply {
+            text = "🎙  VOICE STUDIO – PILIH SUARA MANUSIA"
+            setOnClickListener { startActivity(Intent(this@MainActivity, VoiceStudioActivity::class.java)) }
+        })
         root.addView(TextView(this).apply {
             text = "Layanan notifikasi tetap bekerja saat aplikasi ditutup. Di OPPO, izinkan penggunaan baterai tanpa pembatasan dan aktifkan mulai otomatis jika tersedia."
             textSize = 12f

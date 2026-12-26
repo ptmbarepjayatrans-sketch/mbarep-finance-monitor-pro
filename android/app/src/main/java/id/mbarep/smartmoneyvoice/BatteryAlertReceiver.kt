@@ -1,6 +1,6 @@
 package id.mbarep.smartmoneyvoice
 
-import android.app.BroadcastReceiver
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.app.Notification

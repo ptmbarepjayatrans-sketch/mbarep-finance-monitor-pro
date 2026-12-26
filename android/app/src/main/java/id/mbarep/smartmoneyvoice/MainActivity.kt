@@ -165,7 +165,7 @@ class MainActivity : Activity() {
         Thread {
             var connection: HttpURLConnection? = null
             try {
-                connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 12000
                     readTimeout = 30000
@@ -173,15 +173,16 @@ class MainActivity : Activity() {
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Accept", "audio/mpeg")
                 }
-                connection.outputStream.use {
+                connection = conn
+                conn.outputStream.use {
                     it.write(JSONObject().put("text", "Halo, ini tes suara Smart Money Voice. Notifikasi transaksi Anda akan dibacakan dengan jelas.").toString().toByteArray(Charsets.UTF_8))
                 }
-                if (connection.responseCode !in 200..299) {
-                    val code = connection.responseCode
+                if (conn.responseCode !in 200..299) {
+                    val code = conn.responseCode
                     runOnUiThread { Toast.makeText(this, "Layanan suara belum siap (HTTP $code).", Toast.LENGTH_LONG).show() }
                     return@Thread
                 }
-                val audio = connection.inputStream.use { it.readBytes() }
+                val audio = conn.inputStream.use { it.readBytes() }
                 if (audio.isEmpty() || audio.size > 8 * 1024 * 1024) throw IllegalStateException("Audio tidak valid")
                 val file = java.io.File(cacheDir, "voice-test.mp3")
                 file.writeBytes(audio)

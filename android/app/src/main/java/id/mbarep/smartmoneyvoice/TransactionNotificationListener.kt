@@ -183,7 +183,7 @@ class TransactionNotificationListener : NotificationListenerService() {
 
     private fun extractSender(text: String): String? {
         val patterns = listOf(
-            Regex("(?i)(?:nama pengirim|pengirim|dari|sender|from)\\s*[:：-]\\s*([\\p{L}][\\p{L} .'-]{1,38})")
+            Regex("(?i)(?:nama pengirim|pengirim|dari|sender|from)\\s*[:：-]?\\s*([\\p{L}][\\p{L} .'-]{1,38})")
         )
         for (pattern in patterns) {
             val value = pattern.find(text)?.groupValues?.getOrNull(1)?.trim()

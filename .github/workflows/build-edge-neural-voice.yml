@@ -44,17 +44,19 @@ jobs:
           p.write_text(s)
           p = root / "handlers/tts.ts"
           s = p.read_text()
-          needle = "  try:" + chr(10) + "    const stream = await createAudioStream(parsed);"
-          guard = """  if (parsed.text.length > 600) {
-            return errorResponse(413, "INVALID_REQUEST", "text too long");
-          }
-          if (/\\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\\b/i.test(parsed.text) ||
-              /\\b(?:kode|code|otp)\\s*[:=-]?\\s*\\d{4,8}\\b/i.test(parsed.text)) {
-            return errorResponse(400, "INVALID_REQUEST", "sensitive credential-like text blocked");
-          }
-
-          try {
-            const stream = await createAudioStream(parsed);"""
+          needle = "  try {" + chr(10) + "    const stream = await createAudioStream(parsed);"
+          guard = chr(10).join([
+              "  if (parsed.text.length > 600) {",
+              "    return errorResponse(413, \"INVALID_REQUEST\", \"text too long\");",
+              "  }",
+              "  if (/\\\\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\\\\b/i.test(parsed.text) ||",
+              "      /\\\\b(?:kode|code|otp)\\\\s*[:=-]?\\\\s*\\\\d{4,8}\\\\b/i.test(parsed.text)) {",
+              "    return errorResponse(400, \"INVALID_REQUEST\", \"sensitive credential-like text blocked\");",
+              "  }",
+              "",
+              "  try {",
+              "    const stream = await createAudioStream(parsed);",
+          ])
           if needle not in s:
               raise SystemExit("Could not locate safe insertion point in TTS handler")
           p.write_text(s.replace(needle, guard, 1))

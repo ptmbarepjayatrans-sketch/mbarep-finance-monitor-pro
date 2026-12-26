@@ -87,7 +87,7 @@ class TransactionNotificationListener : NotificationListenerService() {
             outgoing -> "Transaksi berhasil diproses."
             else -> "Ada pemberitahuan transaksi."
         }
-        val spoken = "Cring. $opening Sumber pembayaran $bank. $amountSentence $detailSentence"
+        val spoken = "$opening Sumber pembayaran $bank. $amountSentence $detailSentence"
             .replace(Regex("\\s+"), " ").trim().take(600)
 
         val key = "${sbn.packageName}:${rawText.lowercase().hashCode()}"

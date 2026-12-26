@@ -25,8 +25,8 @@ export default {
       const text = body.text.trim();
       if (!text) return json({ error: "Text is required" }, 400, env);
       if (text.length > 600) return json({ error: "Text too long" }, 413, env);
-      if (/\\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\\b/i.test(text) ||
-          /\\b(?:kode|code|otp)\\s*[:=-]?\\s*\\d{4,8}\\b/i.test(text)) {
+      if (/\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\b/i.test(text) ||
+          /\b(?:kode|code|otp)\\s*[:=-]?\\s*\\d{4,8}\b/i.test(text)) {
         return json({ error: "Sensitive credential-like text blocked" }, 400, env);
       }
 
@@ -46,9 +46,9 @@ export default {
             text,
             model_id: "eleven_multilingual_v2",
             voice_settings: {
-              stability: 0.48,
+              stability: 0.38,
               similarity_boost: 0.82,
-              style: 0.35,
+              style: 0.55,
               use_speaker_boost: true
             }
           })

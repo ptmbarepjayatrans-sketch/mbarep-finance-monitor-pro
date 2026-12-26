@@ -58,6 +58,10 @@ class BatterySettingsActivity : Activity() {
             check.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
             panel.addView(item)
         }
+        root.addView(Button(this).apply {
+            text = "▶  TES SUARA PERINGATAN BATERAI"
+            setOnClickListener { BatteryAlertReceiver().playTest(this@BatterySettingsActivity) }
+        })
         root.addView(TextView(this).apply {
             text = "Semua peringatan baterai dibacakan dengan suara perempuan AI yang sama seperti pengumuman transaksi, diawali bunyi penanda. Aktifkan izin notifikasi dan persetujuan suara online. Peringatan 20% dan 10% hanya diumumkan sekali sampai daya naik kembali."
             textSize = 12f

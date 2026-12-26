@@ -55,9 +55,9 @@ class BatteryAlertReceiver : BroadcastReceiver() {
         } ?: return
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "battery_alerts"
+        val channelId = "smart_money_single_alert"
         if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(channelId) == null) {
-            manager.createNotificationChannel(NotificationChannel(channelId, "Peringatan baterai", NotificationManager.IMPORTANCE_HIGH).apply {
+            manager.createNotificationChannel(NotificationChannel(channelId, "Notifikasi Mitra Abadi", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Peringatan baterai lemah, penuh, dan pengisian daya"
                 enableVibration(true)
                 setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
@@ -65,11 +65,13 @@ class BatteryAlertReceiver : BroadcastReceiver() {
             })
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channelId) else Notification.Builder(context)
-        manager.notify((action + event.first).hashCode(), builder.setSmallIcon(R.drawable.mitra_abadi_icon)
+        manager.notify(TransactionNotificationListener.SINGLE_ALERT_NOTIFICATION_ID, builder.setSmallIcon(R.drawable.mitra_abadi_icon)
             .setContentTitle("Mitra Abadi • ${event.first}")
             .setContentText(event.second)
             .setStyle(Notification.BigTextStyle().bigText(event.second))
+            .setContentIntent(android.app.PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), android.app.PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_IMMUTABLE else 0))
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setPriority(Notification.PRIORITY_HIGH)
             .build())

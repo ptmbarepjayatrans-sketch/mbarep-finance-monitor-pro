@@ -26,12 +26,14 @@ class TransactionNotificationListener : NotificationListenerService() {
     private var activePlayer: android.media.MediaPlayer? = null
     private var activeFile: File? = null
     private var isPlaying = false
+    private val batteryReceiver = BatteryAlertReceiver()
+    private var batteryReceiverRegistered = false
     @Volatile private var destroyed = false
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         destroyed = false
-        Log.i("SmartMoneyVoice", "Notification listener connected")
+        Log.i("SmartMoneyVoice", "Notification listener connected")\n        try {\n            registerReceiver(batteryReceiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))\n            batteryReceiverRegistered = true\n        } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to register battery monitor", e) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {

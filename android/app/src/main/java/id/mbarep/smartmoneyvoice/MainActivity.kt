@@ -151,6 +151,15 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
+            text = "PERIKSA KONEKSI SUARA AI"
+            setOnClickListener {
+                val url = endpoint.text.toString().trim()
+                if (!consent.isChecked || !url.startsWith("https://")) {
+                    Toast.makeText(this@MainActivity, "Persetujuan dan alamat HTTPS diperlukan.", Toast.LENGTH_LONG).show()
+                } else checkVoiceConnection(url)
+            }
+        })
+        root.addView(Button(this).apply {
             text = "PERIKSA STATUS SISTEM"
             setOnClickListener { updateStatus(status) }
         })
@@ -221,6 +230,43 @@ class MainActivity : Activity() {
             "Halo, ini tes suara Mitra Abadi Transport. Bunyi penanda akan terdengar, kemudian suara perempuan membacakan pengumuman transaksi."
         )
         Toast.makeText(this, "Tes suara masuk antrean bersama notifikasi lainnya.", Toast.LENGTH_SHORT).show()
+    }
+
+
+    private fun checkVoiceConnection(endpoint: String) {
+        Toast.makeText(this, "Memeriksa layanan suara AI…", Toast.LENGTH_SHORT).show()
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10000
+                    readTimeout = 20000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "audio/mpeg")
+                }
+                connection.outputStream.use {
+                    it.write(JSONObject().put("text", "Tes koneksi suara Mitra Abadi.").toString().toByteArray(Charsets.UTF_8))
+                }
+                val code = connection.responseCode
+                val type = connection.contentType.orEmpty().lowercase()
+                val ok = code in 200..299 && (type.startsWith("audio/mpeg") || type.startsWith("audio/mp3"))
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        if (ok) "Layanan suara AI TERHUBUNG dan mengirim MP3." else "Layanan suara belum siap (HTTP $code, $type).",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Koneksi suara gagal: ${e.message ?: "jaringan bermasalah"}", Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
     }
 
 }

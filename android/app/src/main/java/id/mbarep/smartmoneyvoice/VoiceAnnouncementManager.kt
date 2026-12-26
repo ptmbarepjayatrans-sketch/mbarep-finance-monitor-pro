@@ -42,7 +42,7 @@ object VoiceAnnouncementManager {
                     process(job)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
-                    return
+                    return@Thread
                 } catch (e: Exception) {
                     Log.e("SmartMoneyVoice", "Voice queue worker failed", e)
                 }

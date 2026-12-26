@@ -215,73 +215,12 @@ class MainActivity : Activity() {
     }
 
     private fun testVoice(endpoint: String) {
-        Toast.makeText(this, "Menghubungi layanan suara AI…", Toast.LENGTH_SHORT).show()
-        Thread {
-            var connection: HttpURLConnection? = null
-            try {
-                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 12000
-                    readTimeout = 30000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Accept", "audio/mpeg")
-                }
-                connection = conn
-                conn.outputStream.use {
-                    it.write(JSONObject().put("text", "Halo, ini tes suara Mitra Abadi Transport. Notifikasi transaksi Anda akan dibacakan dengan jelas.").toString().toByteArray(Charsets.UTF_8))
-                }
-                if (conn.responseCode !in 200..299) {
-                    val code = conn.responseCode
-                    val detail = try {
-                        val raw = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                        val payload = JSONObject(raw)
-                        val provider = payload.optInt("provider_status", 0)
-                        if (provider > 0) " Penyedia suara HTTP $provider." else " " + payload.optString("error", "")
-                    } catch (_: Exception) { "" }
-                    runOnUiThread { Toast.makeText(this, "Layanan suara gagal (HTTP $code).$detail", Toast.LENGTH_LONG).show() }
-                    return@Thread
-                }
-                val contentType = conn.contentType.orEmpty().lowercase()
-                if (!contentType.startsWith("audio/mpeg") && !contentType.startsWith("audio/mp3")) {
-                    throw IllegalStateException("Respons bukan audio MP3")
-                }
-                val audio = java.io.ByteArrayOutputStream()
-                conn.inputStream.use { input ->
-                    val buffer = ByteArray(8192)
-                    var total = 0
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > 8 * 1024 * 1024) throw IllegalStateException("Audio terlalu besar")
-                        audio.write(buffer, 0, count)
-                    }
-                }
-                if (audio.size() == 0) throw IllegalStateException("Audio tidak valid")
-                val file = java.io.File(cacheDir, "voice-test.mp3")
-                file.writeBytes(audio.toByteArray())
-                runOnUiThread {
-                    try {
-                        val player = android.media.MediaPlayer()
-                        player.setDataSource(file.absolutePath)
-                        player.setOnPreparedListener {
-                            it.start()
-                            Toast.makeText(this, "Tes suara diputar.", Toast.LENGTH_SHORT).show()
-                        }
-                        player.setOnCompletionListener { it.release(); file.delete() }
-                        player.setOnErrorListener { mp, _, _ -> mp.release(); file.delete(); true }
-                        player.prepareAsync()
-                    } catch (e: Exception) {
-                        file.delete()
-                        Toast.makeText(this, "Audio tes gagal diputar.", Toast.LENGTH_LONG).show()
-                    }
-                }
-            } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this, "Tes suara gagal: ${e.message ?: "koneksi bermasalah"}", Toast.LENGTH_LONG).show() }
-            } finally {
-                connection?.disconnect()
-            }
-        }.start()
+        VoiceAnnouncementManager.enqueue(
+            this,
+            endpoint,
+            "Halo, ini tes suara Mitra Abadi Transport. Bunyi penanda akan terdengar, kemudian suara perempuan membacakan pengumuman transaksi."
+        )
+        Toast.makeText(this, "Tes suara masuk antrean bersama notifikasi lainnya.", Toast.LENGTH_SHORT).show()
     }
+
 }

@@ -78,10 +78,14 @@ class VoiceStudioActivity : Activity() {
         root.addView(Button(this).apply {
             text = "▶ DENGARKAN SUARA PILIHAN"
             setOnClickListener {
-                saveProfile()
-                if (voices.isEmpty()) Toast.makeText(this@VoiceStudioActivity, "Katalog suara belum tersedia.", Toast.LENGTH_LONG).show()
-                else VoiceAnnouncementManager.enqueue(this@VoiceStudioActivity, endpoint,
+                if (!prefs.getBoolean("online_voice_consent", false)) {
+                    Toast.makeText(this@VoiceStudioActivity, "Aktifkan persetujuan suara online terlebih dahulu di beranda.", Toast.LENGTH_LONG).show()
+                } else if (voices.isEmpty()) Toast.makeText(this@VoiceStudioActivity, "Katalog suara belum tersedia.", Toast.LENGTH_LONG).show()
+                else {
+                    saveProfile()
+                    VoiceAnnouncementManager.enqueue(this@VoiceStudioActivity, endpoint,
                     "Halo, selamat datang di Mitra Abadi. Transaksi masuk sebesar satu juta dua ratus lima puluh ribu rupiah telah diterima. Pembayaran berhasil. Terima kasih.")
+                }
             }
         })
         root.addView(Button(this).apply {
@@ -151,7 +155,10 @@ class VoiceStudioActivity : Activity() {
                         voices.map { it.name + if (it.gender.isNotBlank()) " • " + it.gender else "" })
                     val saved = prefs.getString("voice_id", "")
                     val index = voices.indexOfFirst { it.id == saved }
-                    if (voices.isNotEmpty()) spinner.setSelection(if (index >= 0) index else 0)
+                    if (voices.isNotEmpty()) {
+                        spinner.setSelection(if (index >= 0) index else 0)
+                        if (saved.isNullOrBlank()) saveProfile()
+                    }
                     status.text = "Katalog siap: " + voices.size + " suara."
                 }
             } catch (e: Exception) {

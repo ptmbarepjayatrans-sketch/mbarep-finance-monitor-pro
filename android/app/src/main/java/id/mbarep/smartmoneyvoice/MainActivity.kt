@@ -24,11 +24,13 @@ class MainActivity : Activity() {
         }
         root.addView(TextView(this).apply {
             text = "MITRA ABADI"
-            textSize = 27f\n            setTypeface(null, android.graphics.Typeface.BOLD)
+            textSize = 27f
+            setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(0xFF14233B.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "TRANSPORT • SMART TRANSACTION ANNOUNCER\\nAsisten notifikasi transaksi dengan suara perempuan Indonesia."
+            text = "TRANSPORT • SMART TRANSACTION ANNOUNCER\
+Asisten notifikasi transaksi dengan suara perempuan Indonesia."
             textSize = 15f
             setTextColor(0xFF53627A.toInt())
             setPadding(0, 4, 0, pad)
@@ -157,7 +159,10 @@ class MainActivity : Activity() {
         val selected = prefs.getStringSet("selected_packages", emptySet())?.size ?: 0
         val voice = prefs.getBoolean("online_voice_consent", false) && prefs.getString("voice_endpoint", "").orEmpty().startsWith("https://")
         val enabledVoice = prefs.getBoolean("voice_enabled", true)
-        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nAplikasi dipantau: $selected\nLayanan suara AI: ${if (voice) "alamat tersimpan" else "belum dikonfigurasi"}\nPembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
+        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}
+Aplikasi dipantau: $selected
+Layanan suara AI: ${if (voice) "alamat tersimpan" else "belum dikonfigurasi"}
+Pembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
     }
 
     private fun testVoice(endpoint: String) {

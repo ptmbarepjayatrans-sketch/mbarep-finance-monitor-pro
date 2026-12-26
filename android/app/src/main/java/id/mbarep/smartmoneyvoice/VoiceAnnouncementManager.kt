@@ -70,8 +70,19 @@ object VoiceAnnouncementManager {
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "audio/mpeg")
             }
+            val prefs = job.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            val voiceSettings = JSONObject()
+                .put("stability", prefs.getInt("voice_stability", 42) / 100.0)
+                .put("similarity_boost", prefs.getInt("voice_similarity", 86) / 100.0)
+                .put("style", prefs.getInt("voice_style", 35) / 100.0)
+                .put("speed", 0.7 + prefs.getInt("voice_speed", 48) / 100.0)
+                .put("use_speaker_boost", prefs.getBoolean("voice_speaker_boost", true))
+            val requestBody = JSONObject()
+                .put("text", job.text)
+                .put("voiceId", prefs.getString("voice_id", ""))
+                .put("voiceSettings", voiceSettings)
             connection.outputStream.use {
-                it.write(JSONObject().put("text", job.text).toString().toByteArray(Charsets.UTF_8))
+                it.write(requestBody.toString().toByteArray(Charsets.UTF_8))
             }
             if (connection.responseCode !in 200..299) {
                 Log.w("SmartMoneyVoice", "Voice service HTTP ${connection.responseCode}")

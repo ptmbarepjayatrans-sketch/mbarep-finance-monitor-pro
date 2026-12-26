@@ -101,7 +101,7 @@ object VoiceAnnouncementManager {
             completionSent = true
             val ready = CountDownLatch(1)
             val audioFile = file
-            main.post { play(audioFile) { ready.countDown() } }
+            main.post { play(audioFile, job.context) { ready.countDown() } }
             if (!ready.await(90, TimeUnit.SECONDS)) {
                 main.post { audioFile.delete() }
                 Log.w("SmartMoneyVoice", "Voice playback timed out")
@@ -115,7 +115,7 @@ object VoiceAnnouncementManager {
         }
     }
 
-    private fun play(file: File, finished: () -> Unit) {
+    private fun play(file: File, context: Context, finished: () -> Unit) {
         try {
             val player = MediaPlayer()
             player.setAudioAttributes(AudioAttributes.Builder()
@@ -123,8 +123,7 @@ object VoiceAnnouncementManager {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             player.setDataSource(file.absolutePath)
             player.setOnPreparedListener { mp ->
-                premiumChime {
-                    try { mp.start() } catch (e: Exception) {
+                if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("announce_chime", true)) premiumChime { try { mp.start() } } else try { mp.start() } catch (e: Exception) {
                         Log.w("SmartMoneyVoice", "Unable to start announcement", e)
                         try { mp.release() } catch (_: Exception) {}
                         file.delete()

@@ -111,7 +111,7 @@ object VoiceAnnouncementManager {
             file?.delete()
         } finally {
             connection?.disconnect()
-            try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }
+            if (!completionSent) try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }
         }
     }
 

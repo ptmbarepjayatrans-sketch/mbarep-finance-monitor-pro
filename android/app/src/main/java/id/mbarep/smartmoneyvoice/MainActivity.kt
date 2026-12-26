@@ -179,7 +179,13 @@ class MainActivity : Activity() {
                 }
                 if (conn.responseCode !in 200..299) {
                     val code = conn.responseCode
-                    runOnUiThread { Toast.makeText(this, "Layanan suara belum siap (HTTP $code).", Toast.LENGTH_LONG).show() }
+                    val detail = try {
+                        val raw = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        val payload = JSONObject(raw)
+                        val provider = payload.optInt("provider_status", 0)
+                        if (provider > 0) " ElevenLabs HTTP $provider." else " " + payload.optString("error", "")
+                    } catch (_: Exception) { "" }
+                    runOnUiThread { Toast.makeText(this, "Layanan suara gagal (HTTP $code).$detail", Toast.LENGTH_LONG).show() }
                     return@Thread
                 }
                 val audio = conn.inputStream.use { it.readBytes() }

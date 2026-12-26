@@ -97,7 +97,7 @@ class VoiceStudioActivity : Activity() {
         })
         val bar = SeekBar(this).apply { this.max = max; progress = initial.coerceIn(0, max) }
         val value = TextView(this).apply {
-            text = when { isSpeed -> String.format(java.util.Locale.US, "%.2f x", 0.7 + progress * 0.01); isPitch -> (progress - 5).toString() + " Hz"; else -> "$progress%" }
+            text = when { isSpeed -> String.format(java.util.Locale.US, "%.2f x", 0.7 + bar.progress * 0.01); isPitch -> (bar.progress - 5).toString() + " Hz"; else -> "${bar.progress}%" }
             setTextColor(0xFFE8B94F.toInt())
         }
         root.addView(bar); root.addView(value)

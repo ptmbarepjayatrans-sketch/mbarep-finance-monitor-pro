@@ -57,7 +57,7 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         })
         root.addView(Button(this).apply {
-            text = "🔋  PENGATURAN BATTERY GUARD"
+            text = "✦  PENGATURAN PREMIUM & BATTERY GUARD"
             setOnClickListener { startActivity(Intent(this@MainActivity, BatterySettingsActivity::class.java)) }
         })
         root.addView(TextView(this).apply {

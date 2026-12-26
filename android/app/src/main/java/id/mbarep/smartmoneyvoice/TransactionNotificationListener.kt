@@ -33,7 +33,11 @@ class TransactionNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         destroyed = false
-        Log.i("SmartMoneyVoice", "Notification listener connected")\n        try {\n            registerReceiver(batteryReceiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))\n            batteryReceiverRegistered = true\n        } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to register battery monitor", e) }
+        Log.i("SmartMoneyVoice", "Notification listener connected")
+        try {
+            registerReceiver(batteryReceiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            batteryReceiverRegistered = true
+        } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to register battery monitor", e) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {

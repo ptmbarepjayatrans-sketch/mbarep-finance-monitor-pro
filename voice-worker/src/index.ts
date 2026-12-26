@@ -1,6 +1,6 @@
 export interface Env {
   ELEVENLABS_API_KEY: string;
-  ELEVENLABS_VOICE_ID: string;
+  ELEVENLABS_VOICE_ID?: string;
   ALLOWED_ORIGIN?: string;
 }
 
@@ -10,7 +10,7 @@ export default {
       return new Response(null, { headers: cors(env) });
     }
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
-    if (!env.ELEVENLABS_API_KEY || !env.ELEVENLABS_VOICE_ID) {
+    if (!env.ELEVENLABS_API_KEY) {
       return Response.json({ error: "Voice provider is not configured" }, { status: 503, headers: cors(env) });
     }
     try {
@@ -21,7 +21,8 @@ export default {
       if (/\b(otp|pin|password|kata sandi|kode verifikasi)\b/i.test(text)) {
         return Response.json({ error: "Sensitive credential-like text blocked" }, { status: 400, headers: cors(env) });
       }
-      const upstream = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(env.ELEVENLABS_VOICE_ID)}?output_format=mp3_44100_128`, {
+      const voiceId = env.ELEVENLABS_VOICE_ID || "T7g6fhf5s2l98OTazQvd";
+      const upstream = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
         method: "POST",
         headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg" },
         body: JSON.stringify({

@@ -40,6 +40,8 @@ class TransactionNotificationListener : NotificationListenerService() {
         super.onListenerConnected()
         destroyed = false
         Log.i("SmartMoneyVoice", "Notification listener connected")
+        // Remove legacy stacked alerts from earlier app versions; all future alerts share one ID.
+        try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancelAll() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to clear old app notifications", e) }
         try {
             registerReceiver(batteryReceiver, android.content.IntentFilter().apply {
                 addAction(android.content.Intent.ACTION_BATTERY_CHANGED)

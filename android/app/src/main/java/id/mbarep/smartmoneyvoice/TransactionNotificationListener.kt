@@ -19,6 +19,10 @@ class TransactionNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (!allowedPackages.contains(sbn.packageName)) return
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        if (!prefs.getBoolean("online_voice_consent", false)) return
+        val endpoint = prefs.getString("voice_endpoint", "").orEmpty()
+        if (!endpoint.startsWith("https://")) return
         val extras = sbn.notification.extras
         val title = extras.getCharSequence("android.title")?.toString().orEmpty()
         val body = extras.getCharSequence("android.text")?.toString().orEmpty()
@@ -27,21 +31,16 @@ class TransactionNotificationListener : NotificationListenerService() {
         val lower = text.lowercase()
         val transactionWords = listOf("transfer", "diterima", "berhasil", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "rp")
         if (transactionWords.none { lower.contains(it) }) return
-        val key = "${sbn.packageName}:${sbn.postTime}:$text"
+        if (Regex("\\b(otp|pin|password|kata sandi|kode verifikasi)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) return
+        val key = "${sbn.packageName}:${sbn.postTime}:${text.hashCode()}"
         synchronized(recent) {
             if (!recent.add(key)) return
             while (recent.size > 80) recent.remove(recent.first())
         }
-        executor.execute { requestAiVoice(text) }
+        executor.execute { requestAiVoice(endpoint, text) }
     }
 
-    private fun requestAiVoice(text: String) {
-        // Configure a private HTTPS Cloudflare Worker endpoint after deployment.
-        val endpoint = getSharedPreferences("settings", MODE_PRIVATE).getString("voice_endpoint", "").orEmpty()
-        if (!endpoint.startsWith("https://")) {
-            Log.w("SmartMoneyVoice", "AI voice endpoint belum dikonfigurasi; tidak menggunakan Google TTS.")
-            return
-        }
+    private fun requestAiVoice(endpoint: String, text: String) {
         try {
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -51,9 +50,14 @@ class TransactionNotificationListener : NotificationListenerService() {
                 setRequestProperty("Content-Type", "application/json")
             }
             conn.outputStream.use { it.write(JSONObject().put("text", text).toString().toByteArray(Charsets.UTF_8)) }
-            if (conn.responseCode !in 200..299) return
+            if (conn.responseCode !in 200..299) {
+                Log.w("SmartMoneyVoice", "AI voice endpoint returned ${conn.responseCode}")
+                conn.disconnect()
+                return
+            }
             val audio = conn.inputStream.use { it.readBytes() }
-            val file = java.io.File(cacheDir, "transaction-voice.mp3")
+            conn.disconnect()
+            val file = java.io.File(cacheDir, "transaction-${System.currentTimeMillis()}.mp3")
             file.writeBytes(audio)
             val player = android.media.MediaPlayer()
             player.setDataSource(file.absolutePath)
@@ -64,5 +68,10 @@ class TransactionNotificationListener : NotificationListenerService() {
         } catch (e: Exception) {
             Log.e("SmartMoneyVoice", "AI voice request failed", e)
         }
+    }
+
+    override fun onDestroy() {
+        executor.shutdown()
+        super.onDestroy()
     }
 }

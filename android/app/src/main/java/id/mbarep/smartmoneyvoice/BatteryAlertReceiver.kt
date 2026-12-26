@@ -94,6 +94,28 @@ class BatteryAlertReceiver : BroadcastReceiver() {
         }
     }
 
+    fun playTest(context: Context) {
+        val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("online_voice_consent", false) || !prefs.getBoolean("voice_enabled", true)) {
+            android.widget.Toast.makeText(context, "Aktifkan persetujuan dan suara AI di halaman utama terlebih dahulu.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val endpoint = prefs.getString("voice_endpoint", "").orEmpty()
+        if (!endpoint.startsWith("https://")) return
+        executor.execute {
+            try {
+                val audio = requestAudio(endpoint, "Tes suara peringatan baterai. Baterai perangkat Anda dalam kondisi baik. Pengumuman baterai Mitra Abadi siap digunakan.")
+                if (audio.isNotEmpty()) {
+                    val file = File(context.cacheDir, "battery-test-${System.currentTimeMillis()}.mp3")
+                    file.writeBytes(audio)
+                    playBellAndVoice(file)
+                }
+            } catch (e: Exception) {
+                Log.w("SmartMoneyVoice", "Battery voice test failed", e)
+            }
+        }
+    }
+
     private fun requestAudio(endpoint: String, text: String): ByteArray {
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         try {

@@ -36,10 +36,19 @@ class BatteryAlertReceiver : BroadcastReceiver() {
                     Pair("Baterai penuh", "Baterai sudah mencapai seratus persen. Silakan cabut charger.")
                 } else {
                     if (battery in 0..98) prefs.edit().putBoolean("battery_full_announced", false).apply()
-                    if (battery in 0..10 && prefs.getBoolean("battery_critical", true) && !prefs.getBoolean("battery_critical_announced", false)) {
-                        prefs.edit().putBoolean("battery_critical_announced", true).apply()
-                        Pair("Baterai kritis", "Baterai tersisa $battery persen. Segera isi daya.")
-                    } else null
+                    if (battery > 15) prefs.edit().putBoolean("battery_critical_announced", false).apply()
+                    if (battery > 25) prefs.edit().putBoolean("battery_warning_20_announced", false).apply()
+                    when {
+                        battery in 0..10 && prefs.getBoolean("battery_critical", true) && !prefs.getBoolean("battery_critical_announced", false) -> {
+                            prefs.edit().putBoolean("battery_critical_announced", true).apply()
+                            Pair("Baterai kritis", "Baterai tersisa $battery persen. Segera isi daya.")
+                        }
+                        battery in 11..20 && prefs.getBoolean("battery_warning_20", true) && !prefs.getBoolean("battery_warning_20_announced", false) -> {
+                            prefs.edit().putBoolean("battery_warning_20_announced", true).apply()
+                            Pair("Baterai rendah", "Baterai tersisa $battery persen. Sebaiknya segera isi daya.")
+                        }
+                        else -> null
+                    }
                 }
             }
             else -> null

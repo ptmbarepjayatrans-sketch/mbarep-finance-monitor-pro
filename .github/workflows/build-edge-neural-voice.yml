@@ -1,0 +1,69 @@
+name: Build free Indonesian neural voice Worker
+on:
+  push:
+    paths:
+      - ".github/workflows/build-edge-neural-voice.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: smart-money-edge-voice-build
+  cancel-in-progress: true
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout app repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch current Edge TTS Worker source
+        run: git clone --depth 1 https://github.com/DIYgod/cloudflare-edge-tts.git /tmp/edge-tts
+      - name: Configure Indonesian female voice and app-compatible endpoint
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("/tmp/edge-tts/src")
+          p = root / "lib/tts.ts"
+          s = p.read_text()
+          s = s.replace('export const DEFAULT_VOICE = "en-US-AvaMultilingualNeural";', 'export const DEFAULT_VOICE = "id-ID-GadisNeural";')
+          s = s.replace("xml:lang='en-US'", "xml:lang='id-ID'")
+          s = s.replace("pitch='+0Hz' rate='+0%' volume='+0%'", "pitch='+1Hz' rate='-3%' volume='+0%'")
+          p.write_text(s)
+          p = root / "index.ts"
+          s = p.read_text().replace('if (pathname === "/tts") {', 'if (pathname === "/tts" || pathname === "/") {')
+          p.write_text(s)
+          p = root / "handlers/tts.ts"
+          s = p.read_text()
+          needle = '  try {\n    const stream = await createAudioStream(parsed);'
+          guard = '''  if (parsed.text.length > 600) {
+    return errorResponse(413, "INVALID_REQUEST", "text too long");
+  }
+  if (/\\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\\b/i.test(parsed.text) ||
+      /\\b(?:kode|code|otp)\\s*[:=-]?\\s*\\d{4,8}\\b/i.test(parsed.text)) {
+    return errorResponse(400, "INVALID_REQUEST", "sensitive credential-like text blocked");
+  }
+
+  try {
+    const stream = await createAudioStream(parsed);'''
+          if needle not in s:
+              raise SystemExit("Could not locate safe insertion point in TTS handler")
+          p.write_text(s.replace(needle, guard))
+          PY
+      - name: Bundle Worker as JavaScript module
+        run: |
+          cd /tmp/edge-tts
+          npx --yes esbuild@0.25.0 src/index.ts --bundle --format=esm --target=es2022 --outfile="$GITHUB_WORKSPACE/worker.js"
+          test -s "$GITHUB_WORKSPACE/worker.js"
+          grep -q 'id-ID-GadisNeural' "$GITHUB_WORKSPACE/worker.js"
+      - name: Upload compiled Worker
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-money-edge-voice-worker
+          path: worker.js
+          retention-days: 3

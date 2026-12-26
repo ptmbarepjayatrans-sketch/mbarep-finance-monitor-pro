@@ -121,7 +121,8 @@ class TransactionNotificationListener : NotificationListenerService() {
     private fun extractAmount(text: String): String? {
         val match = Regex("(?i)(?:rp\\.?|idr)\\s*([0-9][0-9.,]*)|(?:nominal|sebesar|jumlah)\\s*(?:rp\\.?|idr)?\\s*([0-9][0-9.,]*)").find(text) ?: return null
         val raw = match.groups[1]?.value ?: match.groups[2]?.value ?: return null
-        val normalized = raw.replace(Regex("[,.][0-9]{2}$"), "")\n        val value = normalized.filter { it.isDigit() }.toLongOrNull() ?: return null
+        val normalized = raw.replace(Regex("[,.][0-9]{2}$"), "")
+        val value = normalized.filter { it.isDigit() }.toLongOrNull() ?: return null
         if (value <= 0L || value > 999_999_999_999L) return null
         return numberToIndonesian(value)
     }

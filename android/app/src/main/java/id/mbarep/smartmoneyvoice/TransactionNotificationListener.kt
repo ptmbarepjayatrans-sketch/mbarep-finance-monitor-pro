@@ -45,10 +45,6 @@ class TransactionNotificationListener : NotificationListenerService() {
         try {
             registerReceiver(batteryReceiver, android.content.IntentFilter().apply {
                 addAction(android.content.Intent.ACTION_BATTERY_CHANGED)
-                addAction(android.content.Intent.ACTION_BATTERY_LOW)
-                addAction(android.content.Intent.ACTION_BATTERY_OKAY)
-                addAction(android.content.Intent.ACTION_POWER_CONNECTED)
-                addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
             })
             batteryReceiverRegistered = true
         } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to register battery monitor", e) }
@@ -94,6 +90,7 @@ class TransactionNotificationListener : NotificationListenerService() {
             .replace(Regex("\\s+"), " ")
             .trim()
         val amountSentence = amount?.let { "Nominal ${it} rupiah." }.orEmpty()
+        val senderSentence = extractSender(rawText)?.let { "Pengirim $it." }.orEmpty()
         val detailSentence = details.takeIf { it.isNotBlank() && it.lowercase() != bank.lowercase() }
             ?.let { "Informasi pembayaran: $it." }.orEmpty()
         val opening = when {
@@ -101,7 +98,7 @@ class TransactionNotificationListener : NotificationListenerService() {
             outgoing -> "Transaksi berhasil diproses."
             else -> "Ada pemberitahuan transaksi."
         }
-        val spoken = "$opening Sumber pembayaran $bank. $amountSentence $detailSentence"
+        val spoken = "$opening Sumber pembayaran $bank. $senderSentence $amountSentence $detailSentence"
             .replace(Regex("\\s+"), " ").trim().take(600)
 
         val key = "${sbn.packageName}:${rawText.lowercase().hashCode()}"
@@ -182,6 +179,19 @@ class TransactionNotificationListener : NotificationListenerService() {
         known.firstOrNull { (_, aliases) -> aliases.any { source.contains(it) } }?.let { return it.first }
         val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString() } catch (_: Exception) { "" }
         return label.takeIf { it.isNotBlank() } ?: "aplikasi keuangan"
+    }
+
+    private fun extractSender(text: String): String? {
+        val patterns = listOf(
+            Regex("(?i)(?:nama pengirim|pengirim|dari|sender|from)\\s*[:：-]\\s*([\\p{L}][\\p{L} .'-]{1,38})")
+        )
+        for (pattern in patterns) {
+            val value = pattern.find(text)?.groupValues?.getOrNull(1)?.trim()
+                ?.trimEnd('.', ',', ';', ':')
+                ?.replace(Regex("\\s+"), " ")
+            if (!value.isNullOrBlank() && value.length <= 40) return value
+        }
+        return null
     }
 
     private fun extractAmount(text: String): String? {

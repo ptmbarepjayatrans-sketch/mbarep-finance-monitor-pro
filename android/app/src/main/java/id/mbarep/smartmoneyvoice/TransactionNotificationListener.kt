@@ -4,7 +4,8 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioTrack
+import android.media.AudioFormat
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONObject
@@ -14,6 +15,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
+import kotlin.math.PI
+import kotlin.math.sin
 
 class TransactionNotificationListener : NotificationListenerService() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -24,6 +27,12 @@ class TransactionNotificationListener : NotificationListenerService() {
     private var activeFile: File? = null
     private var isPlaying = false
     @Volatile private var destroyed = false
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        destroyed = false
+        Log.i("SmartMoneyVoice", "Notification listener connected")
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
@@ -41,27 +50,35 @@ class TransactionNotificationListener : NotificationListenerService() {
         val rawText = listOf(title, body).filter { it.isNotBlank() }.joinToString(". ")
         if (rawText.isBlank()) return
 
-        val lowerRaw = rawText.lowercase()
-        val direction = if (listOf("diterima", "masuk", "menerima", "kredit", "top up", "topup").any { lowerRaw.contains(it) }) {
-            "Transaksi masuk."
-        } else if (listOf("dikirim", "keluar", "transfer", "debit", "pembayaran", "dibayar").any { lowerRaw.contains(it) }) {
-            "Transaksi berhasil diproses."
-        } else {
-            "Ada pembaruan transaksi."
-        }
-        val text = "$direction $rawText".take(600)
-        val lower = text.lowercase()
-        val transactionWords = listOf("transfer", "diterima", "berhasil", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "rp", "saldo", "menerima", "mengirim", "dibayar", "penerimaan")
+        val lower = rawText.lowercase()
+        val transactionWords = listOf("transfer", "diterima", "berhasil", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "rp", "saldo", "menerima", "mengirim", "dibayar", "penerimaan", "mutasi", "payment")
         if (transactionWords.none { lower.contains(it) }) return
 
-        // Never send or speak likely credentials, even when transaction words are also present.
         val sensitivePatterns = listOf(
             Regex("\\b(otp|pin|password|kata sandi|kode verifikasi|verification code)\\b", RegexOption.IGNORE_CASE),
             Regex("\\b(?:kode|code|otp)\\s*[:=-]?\\s*\\d{4,8}\\b", RegexOption.IGNORE_CASE)
         )
-        if (sensitivePatterns.any { it.containsMatchIn(text) }) return
+        if (sensitivePatterns.any { it.containsMatchIn(rawText) }) return
 
-        val key = "${sbn.packageName}:${text.lowercase().hashCode()}"
+        val bank = detectBankName(rawText, sbn.packageName)
+        val amount = extractAmount(rawText)
+        val incoming = listOf("diterima", "masuk", "menerima", "kredit", "top up", "topup", "incoming").any { lower.contains(it) }
+        val outgoing = listOf("dikirim", "keluar", "transfer", "debit", "pembayaran", "dibayar", "payment").any { lower.contains(it) }
+        val direction = when {
+            incoming -> "Transaksi masuk"
+            outgoing -> "Transaksi keluar"
+            else -> "Pembaruan transaksi"
+        }
+        val details = body.ifBlank { title }
+            .replace(Regex("(?i)\\b(?:rp\\.?|idr)\\s*[0-9][0-9.,]*\\s*(?:rupiah)?"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        val amountSentence = amount?.let { "Nominal \${it} rupiah." }.orEmpty()
+        val detailSentence = details.takeIf { it.isNotBlank() && it.lowercase() != bank.lowercase() }
+            ?.let { "Rincian: $it." }.orEmpty()
+        val spoken = "$direction dari $bank. $amountSentence $detailSentence".replace(Regex("\\s+"), " ").trim().take(600)
+
+        val key = "\${sbn.packageName}:\${rawText.lowercase().hashCode()}"
         val now = System.currentTimeMillis()
         synchronized(recent) {
             val previous = recent[key]
@@ -70,7 +87,59 @@ class TransactionNotificationListener : NotificationListenerService() {
             recent.filterValues { now - it > 10 * 60_000L }.keys.toList().forEach { recent.remove(it) }
             while (recent.size > 200) recent.remove(recent.keys.first())
         }
-        executor.execute { requestAiVoice(endpoint, text) }
+        executor.execute { requestAiVoice(endpoint, spoken) }
+    }
+
+    private fun detectBankName(text: String, packageName: String): String {
+        val known = listOf(
+            "Bank Central Asia" to listOf("bca", "mybca", "klikbca"),
+            "Bank Rakyat Indonesia" to listOf("bri", "brimo", "bri mobile"),
+            "Bank Mandiri" to listOf("mandiri", "livin"),
+            "Bank Negara Indonesia" to listOf("bni", "wondr"),
+            "Bank Syariah Indonesia" to listOf("bsi", "byond"),
+            "Bank Jago" to listOf("jago"),
+            "Bank CIMB Niaga" to listOf("cimb", "octo"),
+            "Bank Permata" to listOf("permata"),
+            "Bank Danamon" to listOf("danamon", "d-bank"),
+            "Bank Mega" to listOf("bank mega", "m-smile"),
+            "SeaBank" to listOf("seabank", "sea bank"),
+            "Bank Neo Commerce" to listOf("neobank", "neo commerce"),
+            "blu by BCA Digital" to listOf("blu"),
+            "DANA" to listOf("dana"),
+            "OVO" to listOf("ovo"),
+            "GoPay" to listOf("gopay", "go pay"),
+            "ShopeePay" to listOf("shopeepay", "shopee pay"),
+            "LinkAja" to listOf("linkaja", "link aja"),
+            "Aplikasi Bank" to listOf("bank")
+        )
+        val source = (text + " " + packageName).lowercase()
+        known.firstOrNull { (_, aliases) -> aliases.any { source.contains(it) } }?.let { return it.first }
+        val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString() } catch (_: Exception) { "" }
+        return label.takeIf { it.isNotBlank() } ?: "aplikasi keuangan"
+    }
+
+    private fun extractAmount(text: String): String? {
+        val match = Regex("(?i)(?:rp\\.?|idr)\\s*([0-9][0-9.,]*)|(?:nominal|sebesar|jumlah)\\s*(?:rp\\.?|idr)?\\s*([0-9][0-9.,]*)").find(text) ?: return null
+        val raw = match.groups[1]?.value ?: match.groups[2]?.value ?: return null
+        val value = raw.filter { it.isDigit() }.toLongOrNull() ?: return null
+        if (value <= 0L || value > 999_999_999_999L) return null
+        return numberToIndonesian(value)
+    }
+
+    private fun numberToIndonesian(value: Long): String {
+        val words = listOf("nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas")
+        fun say(n: Long): String = when {
+            n < 12 -> words[n.toInt()]
+            n < 20 -> say(n - 10) + " belas"
+            n < 100 -> say(n / 10) + " puluh" + if (n % 10 > 0) " " + say(n % 10) else ""
+            n < 200 -> "seratus" + if (n > 100) " " + say(n - 100) else ""
+            n < 1000 -> say(n / 100) + " ratus" + if (n % 100 > 0) " " + say(n % 100) else ""
+            n < 2000 -> "seribu" + if (n > 1000) " " + say(n - 1000) else ""
+            n < 1_000_000 -> say(n / 1000) + " ribu" + if (n % 1000 > 0) " " + say(n % 1000) else ""
+            n < 1_000_000_000 -> say(n / 1_000_000) + " juta" + if (n % 1_000_000 > 0) " " + say(n % 1_000_000) else ""
+            else -> say(n / 1_000_000_000) + " miliar" + if (n % 1_000_000_000 > 0) " " + say(n % 1_000_000_000) else ""
+        }
+        return say(value)
     }
 
     private fun readBoundedAudio(input: java.io.InputStream): ByteArray {
@@ -113,16 +182,14 @@ class TransactionNotificationListener : NotificationListenerService() {
             }
             val audio = readBoundedAudio(conn.inputStream)
             if (audio.isEmpty()) return
-            val file = File(cacheDir, "voice-${System.currentTimeMillis()}-${audio.size}.mp3")
+            val file = File(cacheDir, "voice-\${System.currentTimeMillis()}-\${audio.size}.mp3")
             file.writeBytes(audio)
             if (destroyed) {
                 file.delete()
                 return
             }
             mainHandler.post {
-                if (destroyed) {
-                    file.delete()
-                } else {
+                if (destroyed) file.delete() else {
                     playbackQueue.addLast(file)
                     playNextAudio()
                 }
@@ -134,8 +201,6 @@ class TransactionNotificationListener : NotificationListenerService() {
         }
     }
 
-    // MediaPlayer is created and controlled on the main looper; queued announcements
-    // are played in order instead of cutting off the previous transaction.
     private fun playNextAudio() {
         if (destroyed || isPlaying || playbackQueue.isEmpty()) return
         val file = playbackQueue.removeFirst()
@@ -144,16 +209,11 @@ class TransactionNotificationListener : NotificationListenerService() {
         activeFile = file
         isPlaying = true
         player.setOnPreparedListener { mp ->
-            if (!destroyed) {
-                val chime = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 72)
-                chime.startTone(ToneGenerator.TONE_PROP_ACK, 180)
-                mainHandler.postDelayed({ chime.release() }, 350)
-                mp.start()
+            playPremiumChime {
+                if (!destroyed && activePlayer === mp) mp.start()
             }
         }
-        player.setOnCompletionListener {
-            finishPlayback(it)
-        }
+        player.setOnCompletionListener { finishPlayback(it) }
         player.setOnErrorListener { mp, what, extra ->
             Log.w("SmartMoneyVoice", "MediaPlayer error: $what/$extra")
             finishPlayback(mp)
@@ -166,6 +226,36 @@ class TransactionNotificationListener : NotificationListenerService() {
             Log.e("SmartMoneyVoice", "Unable to prepare transaction audio", e)
             finishPlayback(player)
         }
+    }
+
+    private fun playPremiumChime(onFinished: () -> Unit) {
+        Thread {
+            try {
+                val sampleRate = 44100
+                val duration = 0.72
+                val count = (sampleRate * duration).toInt()
+                val samples = ShortArray(count)
+                for (i in 0 until count) {
+                    val t = i.toDouble() / sampleRate
+                    val envelope = (1.0 - t / duration).coerceAtLeast(0.0).let { it * it }
+                    val fundamental = sin(2.0 * PI * 1046.5 * t)
+                    val overtone = 0.55 * sin(2.0 * PI * 1568.0 * t)
+                    val shimmer = 0.22 * sin(2.0 * PI * 2093.0 * t)
+                    samples[i] = ((fundamental + overtone + shimmer) * envelope * 10500).toInt().coerceIn(-32768, 32767).toShort()
+                }
+                @Suppress("DEPRECATION")
+                val track = AudioTrack(AudioManager.STREAM_NOTIFICATION, sampleRate, AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, samples.size * 2, AudioTrack.MODE_STATIC)
+                track.write(samples, 0, samples.size)
+                track.play()
+                Thread.sleep(780)
+                track.stop()
+                track.release()
+            } catch (e: Exception) {
+                Log.w("SmartMoneyVoice", "Bell chime playback unavailable", e)
+            }
+            mainHandler.post { onFinished() }
+        }.start()
     }
 
     private fun finishPlayback(player: android.media.MediaPlayer) {

@@ -32,23 +32,35 @@ class MainActivity : Activity() {
             text = "SMART MONEY VOICE"
             textSize = 27f
             setTypeface(null, android.graphics.Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER
             setTextColor(0xFFE8B94F.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "TRANSPORT • SMART TRANSACTION ANNOUNCER\nAsisten notifikasi transaksi dengan suara perempuan Indonesia."
+            text = "MITRA ABADI  •  PREMIUM TRANSACTION ALERT\nLonceng eksklusif, lalu pengumuman transaksi berbahasa Indonesia."
             textSize = 15f
-            setTextColor(0xFFF1F5FB.toInt())
+            setTextColor(0xFFDCE6F5.toInt())
             setPadding(0, 4, 0, pad)
         })
         val status = TextView(this).apply {
             textSize = 14f
             setTextColor(0xFFF5D88A.toInt())
-            setPadding(0, pad, 0, pad)
+            setPadding(pad, pad, pad, pad)
+            setBackgroundResource(R.drawable.mitra_abadi_panel)
         }
         root.addView(status)
         root.addView(Button(this).apply {
             text = "AKTIFKAN AKSES NOTIFIKASI"
             setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        })
+        root.addView(Button(this).apply {
+            text = "IZINKAN BERJALAN DI LATAR BELAKANG"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        })
+        root.addView(TextView(this).apply {
+            text = "Layanan notifikasi tetap bekerja saat aplikasi ditutup. Di OPPO, izinkan penggunaan baterai tanpa pembatasan dan aktifkan mulai otomatis jika tersedia."
+            textSize = 12f
+            setTextColor(0xFFB8C5D9.toInt())
+            setPadding(0, 4, 0, pad)
         })
         root.addView(TextView(this).apply {
             text = "PANTAU NOTIFIKASI TRANSAKSI"
@@ -89,7 +101,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "SUARA & PENGUMUMAN PREMIUM"
             textSize = 18f
-            setTextColor(0xFF14233B.toInt())
+            setTextColor(0xFFF3F6FC.toInt())
             setPadding(0, pad, 0, 4)
         })
         val consent = CheckBox(this).apply {
@@ -141,7 +153,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "Privasi: hanya notifikasi dari aplikasi pilihan yang diproses. PIN, OTP, kata sandi, dan kode verifikasi disaring. Teks notifikasi yang diperlukan dikirim ke layanan suara online setelah persetujuan aktif. Audio hanya diproses sementara dan tidak disimpan sebagai riwayat transaksi."
             textSize = 12f
-            setTextColor(0xFF667085.toInt())
+            setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, pad * 2, 0, 0)
         })
         setContentView(ScrollView(this).apply { addView(root) })

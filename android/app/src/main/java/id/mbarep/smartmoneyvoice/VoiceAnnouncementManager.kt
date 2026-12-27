@@ -62,7 +62,10 @@ object VoiceAnnouncementManager {
         val queue = if (transaction) transactions else general
         val limit = if (transaction) MAX_TRANSACTION_QUEUE else MAX_GENERAL_QUEUE
         synchronized(queue) {
-            while (queue.size >= limit) queue.poll()
+            while (queue.size >= limit) {
+                val dropped = queue.poll()
+                if (dropped != null) Log.w("SmartMoneyVoice", "Oldest queued announcement dropped to keep the queue bounded")
+            }
             queue.offer(job)
         }
         startWorker()
@@ -128,6 +131,10 @@ object VoiceAnnouncementManager {
             }
             val readyFile = file ?: return
             if (!readyFile.exists() || readyFile.length() == 0L) return
+            if (job.transaction && !prefs.getBoolean("voice_enabled", true)) {
+                readyFile.delete()
+                return
+            }
             val ready = CountDownLatch(1)
             val audioFile = readyFile
             main.post { play(audioFile, job.context) { ready.countDown() } }

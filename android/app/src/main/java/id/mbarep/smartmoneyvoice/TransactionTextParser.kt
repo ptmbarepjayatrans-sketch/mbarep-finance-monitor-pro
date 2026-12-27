@@ -34,11 +34,10 @@ object TransactionTextParser {
         val incomingAt = incomingMarkers.map { normalized.indexOf(it) }.filter { it >= 0 }.minOrNull()
         val outgoingAt = outgoingMarkers.map { normalized.indexOf(it) }.filter { it >= 0 }.minOrNull()
         return when {
-            incomingAt == null && outgoingAt == null -> Direction.UNKNOWN
-            incomingAt != null && outgoingAt == null -> Direction.INCOMING
-            incomingAt == null && outgoingAt != null -> Direction.OUTGOING
-            incomingAt!! < outgoingAt!! -> Direction.INCOMING
-            outgoingAt < incomingAt -> Direction.OUTGOING
+            incomingAt == null -> if (outgoingAt == null) Direction.UNKNOWN else Direction.OUTGOING
+            outgoingAt == null -> Direction.INCOMING
+            incomingAt < outgoingAt -> Direction.INCOMING
+            incomingAt > outgoingAt -> Direction.OUTGOING
             else -> Direction.UNKNOWN
         }
     }

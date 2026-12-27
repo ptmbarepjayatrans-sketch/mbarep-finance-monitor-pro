@@ -29,6 +29,7 @@ kotlin {
     jvmToolchain(17)
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(files("libs/sherpa-onnx.aar"))
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
 }

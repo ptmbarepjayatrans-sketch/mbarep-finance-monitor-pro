@@ -36,6 +36,7 @@ object VoiceAnnouncementManager {
     @Volatile private var workerStarted = false
     @Volatile private var stopGeneration = 0L
     private var activeStop: (() -> Unit)? = null
+    @Volatile private var activeChime: MediaPlayer? = null
 
     @Synchronized private fun startWorker() {
         if (workerStarted) return
@@ -78,7 +79,12 @@ object VoiceAnnouncementManager {
         stopGeneration += 1L
         synchronized(transactions) { transactions.clear() }
         synchronized(general) { general.clear() }
-        main.post { activeStop?.invoke() }
+        main.post {
+            try { activeChime?.stop() } catch (_: Exception) {}
+            try { activeChime?.release() } catch (_: Exception) {}
+            activeChime = null
+            activeStop?.invoke()
+        }
     }
 
     private fun process(job: Job) {
@@ -253,14 +259,16 @@ object VoiceAnnouncementManager {
                         true
                     }
                     prepare()
-                    start()
                 }
+                activeChime = player
+                player?.start()
                 if (!completed.await(5, TimeUnit.SECONDS)) {
                     Log.w("SmartMoneyVoice", "Bell sample playback timed out")
                 }
             } catch (e: Exception) {
                 Log.w("SmartMoneyVoice", "Recorded bell sample unavailable", e)
             } finally {
+                if (activeChime === player) activeChime = null
                 try { player?.release() } catch (_: Exception) {}
                 main.post(done)
             }

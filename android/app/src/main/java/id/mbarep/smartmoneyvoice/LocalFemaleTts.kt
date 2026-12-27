@@ -50,6 +50,15 @@ object LocalFemaleTts {
     }
 
     private fun initialize(context: Context): OfflineTts {
+        // The FP32 voice model is large. Refuse initialization under severe memory
+        // pressure instead of risking an OS kill while native ONNX allocates tensors.
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val memoryInfo = android.app.ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        val minimumFreeMemory = 160L * 1024L * 1024L
+        check(!memoryInfo.lowMemory && memoryInfo.availMem >= minimumFreeMemory) {
+            "Memori HP sedang penuh. Tutup aplikasi lain lalu coba tes suara kembali."
+        }
         val dir = File(context.filesDir, "local-female-tts").apply { mkdirs() }
         val model = File(dir, "arbotts_v3_nina_fp32.onnx")
         val config = File(dir, "arbotts_v3_nina_fp32.onnx.json")

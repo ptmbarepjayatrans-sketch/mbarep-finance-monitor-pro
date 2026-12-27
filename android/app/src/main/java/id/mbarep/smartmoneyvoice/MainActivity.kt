@@ -253,10 +253,18 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val activities = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
         val saved = prefs.getStringSet("selected_packages", null)
-        val preferred = listOf("bca", "bri", "bni", "mandiri", "dana", "ovo", "gopay", "gojek", "shopee", "linkaja", "jago", "blu", "seabank")
+        val financialKeywords = listOf(
+            "bank", "bca", "bri", "bni", "mandiri", "dana", "ovo", "gopay", "go pay",
+            "gojek", "shopee", "linkaja", "link aja", "jago", "blu", "seabank", "sea bank",
+            "neobank", "neo commerce", "byond", "bsi", "octo", "wondr", "livin", "brimo",
+            "mybca", "klikbca", "qris", "wallet", "dompet", "payment", "finansial", "finance"
+        )
         val apps = activities.mapNotNull { info ->
             val pkg = info.activityInfo.packageName
-            if (pkg == packageName) null else Triple(pkg, info.loadLabel(packageManager).toString(), info)
+            val label = info.loadLabel(packageManager).toString()
+            val identity = "$label $pkg".lowercase()
+            if (pkg == packageName || financialKeywords.none { identity.contains(it) }) null
+            else Triple(pkg, label, info)
         }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
         apps.forEach { (pkg, label, _) ->
             val defaultChecked = saved?.contains(pkg) ?: false

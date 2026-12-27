@@ -51,4 +51,33 @@ class TransactionTextParserTest {
         assertEquals("satu juta", TransactionTextParser.numberToIndonesian(1_000_000))
         assertEquals("seribu dua ratus lima puluh", TransactionTextParser.numberToIndonesian(1_250))
     }
+    @Test fun conflictingDirectionUsesFirstExplicitCue() {
+        assertEquals(TransactionTextParser.Direction.OUTGOING,
+            TransactionTextParser.direction("Dana keluar lalu dana masuk"))
+        assertEquals(TransactionTextParser.Direction.INCOMING,
+            TransactionTextParser.direction("Dana masuk lalu pembayaran"))
+    }
+
+    @Test fun simultaneousDirectionCuesRemainUnknown() {
+        assertEquals(TransactionTextParser.Direction.UNKNOWN,
+            TransactionTextParser.direction("dana masuk dan dana keluar"))
+    }
+
+    @Test fun doesNotTreatBrandOrPartialWordsAsDirection() {
+        assertEquals(TransactionTextParser.Direction.UNKNOWN,
+            TransactionTextParser.direction("Informasi saldo dan pemasukan bulanan"))
+    }
+
+    @Test fun parsesAmountWithIndonesianAndInternationalDecimalSeparators() {
+        assertEquals("dua juta lima ratus ribu",
+            TransactionTextParser.extractAmount("Nominal Rp 2.500.000,00"))
+        assertEquals("dua juta lima ratus ribu",
+            TransactionTextParser.extractAmount("Amount IDR 2,500,000.00"))
+    }
+
+    @Test fun rejectsSensitiveSenderAndDescriptionFields() {
+        assertNull(TransactionTextParser.extractDetails("Keterangan: OTP kode 123456"))
+        assertNull(TransactionTextParser.extractSender("Pengirim: kode OTP 123456"))
+    }
+
 }

@@ -126,9 +126,10 @@ object VoiceAnnouncementManager {
     private fun play(file: File, context: Context, finished: () -> Unit) {
         try {
             val player = MediaPlayer()
+            // Route speech explicitly to Android's ALARM stream so its volume is controlled
+            // only by the alarm-volume slider, not media or notification volume.
             player.setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setLegacyStreamType(AudioManager.STREAM_ALARM).build())
             player.setVolume(1.0f, 1.0f)
             player.setDataSource(file.absolutePath)
             player.setOnPreparedListener { mp ->
@@ -169,32 +170,50 @@ object VoiceAnnouncementManager {
     private fun premiumChime(done: () -> Unit) {
         Thread({
             try {
+                // A short four-note musical signature, not a single sine-wave beep.
+                // The overlapping bell partials create a warm, glassy "cring" sound.
                 val rate = 44100
-                // Very short premium cue; do not hold the spoken announcement behind a long chime.
-                val duration = 0.18
+                val duration = 1.18
                 val count = (rate * duration).toInt()
+                val notes = listOf(
+                    Triple(1046.50, 0.00, 0.62), // C6
+                    Triple(1318.51, 0.17, 0.66), // E6
+                    Triple(1567.98, 0.34, 0.70), // G6
+                    Triple(2093.00, 0.52, 0.62)  // C7
+                )
                 val samples = ShortArray(count)
                 for (i in 0 until count) {
                     val t = i.toDouble() / rate
-                    val envelope = (1.0 - t / duration).coerceAtLeast(0.0).let { it * it }
-                    val wave = sin(2.0 * PI * 1046.5 * t) +
-                        0.55 * sin(2.0 * PI * 1568.0 * t) +
-                        0.22 * sin(2.0 * PI * 2093.0 * t)
-                    samples[i] = (wave * envelope * 9000).toInt().coerceIn(-32768, 32767).toShort()
+                    var mix = 0.0
+                    for ((frequency, startAt, noteLength) in notes) {
+                        val local = t - startAt
+                        if (local < 0.0 || local >= noteLength) continue
+                        val attack = (local / 0.009).coerceIn(0.0, 1.0)
+                        val decay = kotlin.math.exp(-4.2 * local / noteLength)
+                        val envelope = attack * decay
+                        val fundamental = sin(2.0 * PI * frequency * local)
+                        val second = 0.32 * sin(2.0 * PI * frequency * 2.01 * local)
+                        val third = 0.11 * sin(2.0 * PI * frequency * 3.98 * local)
+                        mix += (fundamental + second + third) * envelope
+                    }
+                    val shaped = (mix * 4200.0).toInt().coerceIn(-32768, 32767)
+                    samples[i] = shaped.toShort()
                 }
                 @Suppress("DEPRECATION")
-                val track = AudioTrack(AudioManager.STREAM_ALARM, rate,
+                val track = AudioTrack(
+                    AudioManager.STREAM_ALARM, rate,
                     AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                    samples.size * 2, AudioTrack.MODE_STATIC)
+                    samples.size * 2, AudioTrack.MODE_STATIC
+                )
                 track.write(samples, 0, samples.size)
                 track.play()
-                Thread.sleep(200)
-                track.stop()
+                Thread.sleep(1250)
+                try { track.stop() } catch (_: Exception) {}
                 track.release()
             } catch (e: Exception) {
-                Log.w("SmartMoneyVoice", "Premium chime unavailable", e)
+                Log.w("SmartMoneyVoice", "Musical alarm signature unavailable", e)
             }
             main.post(done)
-        }, "SmartMoneyVoice-Chime").start()
+        }, "SmartMoneyVoice-MusicalSignature").start()
     }
 }

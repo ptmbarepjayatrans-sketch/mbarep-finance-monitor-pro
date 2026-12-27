@@ -27,16 +27,9 @@ import kotlin.math.sin
 class TransactionNotificationListener : NotificationListenerService() {
     private val executor = Executors.newSingleThreadExecutor()
     private val recent = LinkedHashMap<String, Long>()
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val playbackQueue = ArrayDeque<File>()
-    private var activePlayer: android.media.MediaPlayer? = null
-    private var activeFile: File? = null
-    private var isPlaying = false
-    @Volatile private var destroyed = false
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        destroyed = false
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("listener_connected", true).apply()
         Log.i("SmartMoneyVoice", "Notification listener connected")
         // Remove legacy stacked alerts from earlier app versions; all future alerts share one ID.
@@ -204,132 +197,6 @@ class TransactionNotificationListener : NotificationListenerService() {
         return label.takeIf { it.isNotBlank() } ?: "aplikasi keuangan"
     }
 
-    private fun readBoundedAudio(input: java.io.InputStream): ByteArray {
-        val output = ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
-        var total = 0
-        input.use {
-            while (true) {
-                val count = it.read(buffer)
-                if (count < 0) break
-                total += count
-                if (total > 8 * 1024 * 1024) throw IllegalStateException("Audio exceeds size limit")
-                output.write(buffer, 0, count)
-            }
-        }
-        return output.toByteArray()
-    }
-
-    private fun requestAiVoice(endpoint: String, text: String) {
-        var conn: HttpURLConnection? = null
-        try {
-            conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 12000
-                readTimeout = 30000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("Accept", "audio/mpeg")
-            }
-            conn.outputStream.use { it.write(JSONObject().put("text", text).toString().toByteArray(Charsets.UTF_8)) }
-            val responseCode = conn.responseCode
-            if (responseCode !in 200..299) {
-                Log.w("SmartMoneyVoice", "AI voice endpoint returned $responseCode")
-                return
-            }
-            val contentType = conn.contentType.orEmpty().lowercase()
-            if (!contentType.startsWith("audio/mpeg") && !contentType.startsWith("audio/mp3")) {
-                Log.w("SmartMoneyVoice", "AI voice endpoint returned unexpected content type: $contentType")
-                return
-            }
-            val audio = readBoundedAudio(conn.inputStream)
-            if (audio.isEmpty()) return
-            val file = File(cacheDir, "voice-${System.currentTimeMillis()}-${audio.size}.mp3")
-            file.writeBytes(audio)
-            if (destroyed) {
-                file.delete()
-                return
-            }
-            mainHandler.post {
-                if (destroyed) file.delete() else {
-                    playbackQueue.addLast(file)
-                    playNextAudio()
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("SmartMoneyVoice", "AI voice request failed", e)
-        } finally {
-            conn?.disconnect()
-        }
-    }
-
-    private fun playNextAudio() {
-        if (destroyed || isPlaying || playbackQueue.isEmpty()) return
-        val file = playbackQueue.removeFirst()
-        val player = android.media.MediaPlayer()
-        activePlayer = player
-        activeFile = file
-        isPlaying = true
-        player.setOnPreparedListener { mp ->
-            playPremiumChime {
-                if (!destroyed && activePlayer === mp) mp.start()
-            }
-        }
-        player.setOnCompletionListener { finishPlayback(it) }
-        player.setOnErrorListener { mp, what, extra ->
-            Log.w("SmartMoneyVoice", "MediaPlayer error: $what/$extra")
-            finishPlayback(mp)
-            true
-        }
-        try {
-            player.setDataSource(file.absolutePath)
-            player.prepareAsync()
-        } catch (e: Exception) {
-            Log.e("SmartMoneyVoice", "Unable to prepare transaction audio", e)
-            finishPlayback(player)
-        }
-    }
-
-    private fun playPremiumChime(onFinished: () -> Unit) {
-        Thread {
-            try {
-                val sampleRate = 44100
-                val duration = 0.72
-                val count = (sampleRate * duration).toInt()
-                val samples = ShortArray(count)
-                for (i in 0 until count) {
-                    val t = i.toDouble() / sampleRate
-                    val envelope = (1.0 - t / duration).coerceAtLeast(0.0).let { it * it }
-                    val fundamental = sin(2.0 * PI * 1046.5 * t)
-                    val overtone = 0.55 * sin(2.0 * PI * 1568.0 * t)
-                    val shimmer = 0.22 * sin(2.0 * PI * 2093.0 * t)
-                    samples[i] = ((fundamental + overtone + shimmer) * envelope * 10500).toInt().coerceIn(-32768, 32767).toShort()
-                }
-                @Suppress("DEPRECATION")
-                val track = AudioTrack(AudioManager.STREAM_ALARM, sampleRate, AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, samples.size * 2, AudioTrack.MODE_STATIC)
-                track.write(samples, 0, samples.size)
-                track.play()
-                Thread.sleep(780)
-                track.stop()
-                track.release()
-            } catch (e: Exception) {
-                Log.w("SmartMoneyVoice", "Bell chime playback unavailable", e)
-            }
-            mainHandler.post { onFinished() }
-        }.start()
-    }
-
-    private fun finishPlayback(player: android.media.MediaPlayer) {
-        try { player.reset() } catch (_: Exception) {}
-        try { player.release() } catch (_: Exception) {}
-        if (activePlayer === player) activePlayer = null
-        activeFile?.delete()
-        activeFile = null
-        isPlaying = false
-        playNextAudio()
-    }
-
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("listener_connected", false).apply()
@@ -342,17 +209,8 @@ class TransactionNotificationListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
-        destroyed = true
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("listener_connected", false).apply()
         executor.shutdownNow()
-        mainHandler.post {
-            try { activePlayer?.release() } catch (_: Exception) {}
-            activePlayer = null
-            activeFile?.delete()
-            activeFile = null
-            while (playbackQueue.isNotEmpty()) playbackQueue.removeFirst().delete()
-            isPlaying = false
-        }
         super.onDestroy()
     }
 }

@@ -107,60 +107,48 @@ class MainActivity : Activity() {
             }
         })
         root.addView(TextView(this).apply {
-            text = "SUARA & PENGUMUMAN PREMIUM"
+            text = "SUARA PEREMPUAN LOKAL • GRATIS"
             textSize = 18f
             setTextColor(0xFFF3F6FC.toInt())
             setPadding(0, pad, 0, 4)
         })
-        val consent = CheckBox(this).apply {
-            text = "Saya setuju teks notifikasi transaksi yang diperlukan dikirim melalui internet ke penyedia suara AI untuk dibuat menjadi audio."
-            isChecked = prefs.getBoolean("online_voice_consent", false)
-            setPadding(0, pad / 2, 0, pad / 2)
-        }
-        root.addView(consent)
+        root.addView(TextView(this).apply {
+            text = "Mesin suara Nina Bahasa Indonesia diproses langsung di HP. Model sekitar 60 MB diunduh satu kali saat pemakaian pertama; setelah itu pengumuman berjalan offline tanpa API berbayar dan tanpa mengirim isi transaksi ke server."
+            textSize = 13f
+            setTextColor(0xFFB8C5D9.toInt())
+            setPadding(0, 4, 0, pad)
+        })
         val voiceEnabled = CheckBox(this).apply {
             text = "Pembacaan suara aktif (hapus centang untuk jeda)"
             isChecked = prefs.getBoolean("voice_enabled", true)
             setPadding(0, 0, 0, pad / 2)
         }
         root.addView(voiceEnabled)
-        val endpoint = EditText(this).apply {
-            hint = "Alamat HTTPS Worker AI Voice"
-            setSingleLine(true)
-            setText(prefs.getString("voice_endpoint", "https://smart-money-voice-neural.ptmbarepjayatrans.workers.dev"))
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-        }
-        root.addView(endpoint)
         root.addView(Button(this).apply {
-            text = "SIMPAN PENGATURAN SUARA"
+            text = "SIMPAN PENGATURAN SUARA LOKAL"
             setOnClickListener {
-                val url = endpoint.text.toString().trim()
-                if (consent.isChecked && !url.startsWith("https://")) {
-                    Toast.makeText(this@MainActivity, "Alamat Worker harus menggunakan HTTPS.", Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
-                }
-                prefs.edit().putBoolean("online_voice_consent", consent.isChecked)
+                prefs.edit()
+                    .putString("voice_provider", "local_nina")
                     .putBoolean("voice_enabled", voiceEnabled.isChecked)
-                    .putString("voice_endpoint", if (consent.isChecked) url else "").apply()
-                Toast.makeText(this@MainActivity, "Pengaturan suara disimpan.", Toast.LENGTH_SHORT).show()
+                    .putBoolean("online_voice_consent", false)
+                    .apply()
+                Toast.makeText(this@MainActivity, "Mode suara lokal gratis disimpan.", Toast.LENGTH_SHORT).show()
+                updateStatus(status)
             }
         })
         root.addView(Button(this).apply {
-            text = "▶  TES SUARA PENGUMUMAN"
+            text = "▶  TES SUARA PEREMPUAN LOKAL"
             setOnClickListener {
-                val url = endpoint.text.toString().trim()
-                if (!consent.isChecked || !url.startsWith("https://")) {
-                    Toast.makeText(this@MainActivity, "Aktifkan persetujuan dan simpan alamat Worker HTTPS terlebih dahulu.", Toast.LENGTH_LONG).show()
-                } else testVoice(url)
-            }
-        })
-        root.addView(Button(this).apply {
-            text = "PERIKSA KONEKSI SUARA AI"
-            setOnClickListener {
-                val url = endpoint.text.toString().trim()
-                if (!consent.isChecked || !url.startsWith("https://")) {
-                    Toast.makeText(this@MainActivity, "Persetujuan dan alamat HTTPS diperlukan.", Toast.LENGTH_LONG).show()
-                } else checkVoiceConnection(url)
+                if (!voiceEnabled.isChecked) {
+                    Toast.makeText(this@MainActivity, "Aktifkan pembacaan suara terlebih dahulu.", Toast.LENGTH_SHORT).show()
+                } else {
+                    prefs.edit().putString("voice_provider", "local_nina").apply()
+                    VoiceAnnouncementManager.enqueue(
+                        this@MainActivity, "",
+                        "Halo, ini suara perempuan lokal Mitra Abadi. Dana masuk sebesar satu juta dua ratus lima puluh ribu rupiah."
+                    )
+                    Toast.makeText(this@MainActivity, "Tes suara diproses di perangkat. Unduhan model pertama kali dapat memerlukan waktu.", Toast.LENGTH_LONG).show()
+                }
             }
         })
         root.addView(Button(this).apply {
@@ -168,7 +156,7 @@ class MainActivity : Activity() {
             setOnClickListener { updateStatus(status) }
         })
         root.addView(TextView(this).apply {
-            text = "Privasi: hanya notifikasi dari aplikasi pilihan yang diproses. PIN, OTP, kata sandi, dan kode verifikasi disaring. Teks notifikasi yang diperlukan dikirim ke layanan suara online setelah persetujuan aktif. Audio hanya diproses sementara dan tidak disimpan sebagai riwayat transaksi."
+            text = "Privasi: notifikasi aplikasi pilihan diproses di perangkat. PIN, OTP, kata sandi, dan kode verifikasi disaring. Suara dibuat lokal setelah model diunduh; teks transaksi tidak dikirim ke layanan TTS online dan audio sementara dihapus setelah diputar."
             textSize = 12f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, pad * 2, 0, 0)
@@ -222,9 +210,9 @@ class MainActivity : Activity() {
         val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
         val active = enabled.contains(packageName)
         val selected = prefs.getStringSet("selected_packages", emptySet())?.size ?: 0
-        val voice = prefs.getBoolean("online_voice_consent", false) && prefs.getString("voice_endpoint", "").orEmpty().startsWith("https://")
+        val voice = prefs.getString("voice_provider", "local_nina") == "local_nina"
         val enabledVoice = prefs.getBoolean("voice_enabled", true)
-        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nAplikasi dipantau: $selected\nLayanan suara AI: ${if (voice) "alamat tersimpan" else "belum dikonfigurasi"}\nPembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
+        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nAplikasi dipantau: $selected\nLayanan suara: ${if (voice) "Nina lokal gratis" else "belum dikonfigurasi"}\nPembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
     }
 
     private fun testVoice(endpoint: String) {

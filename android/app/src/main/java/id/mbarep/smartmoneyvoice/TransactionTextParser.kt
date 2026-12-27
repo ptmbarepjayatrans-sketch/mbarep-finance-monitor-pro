@@ -23,7 +23,7 @@ object TransactionTextParser {
 
     private fun containsMarker(text: String, marker: String): Boolean =
         Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(marker) + "(?![\\p{L}\\p{N}])")
-            .containsMatchIn(text)
+            .containsMatchIn(text.lowercase())
 
     fun isTransaction(text: String): Boolean =
         transactionMarkers.any { containsMarker(text, it) }

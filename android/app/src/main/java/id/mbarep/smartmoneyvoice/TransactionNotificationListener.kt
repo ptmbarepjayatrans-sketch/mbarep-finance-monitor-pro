@@ -101,7 +101,6 @@ class TransactionNotificationListener : NotificationListenerService() {
         val amountWords = if (prefs.getBoolean("announce_amount", true)) amount else null
         // Short premium announcement: chime, source, direction, optional sender and amount.
         val spoken = buildList {
-            add("Cring.")
             if (prefs.getBoolean("announce_bank", true)) add(bankShort + ".")
             add(if (incoming) "Dana masuk." else if (outgoing) "Dana keluar." else "Transaksi.")
             if (incoming && !sender.isNullOrBlank()) add("Dari $sender.")

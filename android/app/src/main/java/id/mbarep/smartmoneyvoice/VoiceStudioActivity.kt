@@ -64,7 +64,7 @@ class VoiceStudioActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
-            text = "▶ DENGARKAN SUARA PEREMPUAN"
+            text = "▶ DENGARKAN SUARA BAHASA INDONESIA"
             setOnClickListener {
                 prefs.edit().putInt("voice_speed", speed.progress).putString("voice_provider", "local_nina").commit()
                 status.text = "Tes suara masuk antrean. Menyiapkan mesin suara Android."

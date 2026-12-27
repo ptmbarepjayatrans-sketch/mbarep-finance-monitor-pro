@@ -18,6 +18,7 @@ import java.net.URL
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -26,10 +27,12 @@ import kotlin.math.sin
  * Transaction jobs are served before battery/test jobs; only one MP3 can play at a time.
  */
 object VoiceAnnouncementManager {
-    private data class Job(val context: Context, val endpoint: String, val text: String, val onFinished: (() -> Unit)?)
+    private data class Job(val context: Context, val endpoint: String, val text: String, val transaction: Boolean, val onFinished: (() -> Unit)?)
     private val transactions = LinkedBlockingQueue<Job>()
     private val general = LinkedBlockingQueue<Job>()
     private val main = Handler(Looper.getMainLooper())
+    private const val MAX_TRANSACTION_QUEUE = 32
+    private const val MAX_GENERAL_QUEUE = 8
     @Volatile private var workerStarted = false
 
     @Synchronized private fun startWorker() {
@@ -55,8 +58,13 @@ object VoiceAnnouncementManager {
         val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val localVoice = prefs.getString("voice_provider", "local_nina") == "local_nina"
         if ((!localVoice && !endpoint.startsWith("https://")) || text.isBlank()) return
-        val job = Job(context.applicationContext, endpoint, text.take(600), onFinished)
-        if (transaction) transactions.offer(job) else general.offer(job)
+        val job = Job(context.applicationContext, endpoint, text.take(600), transaction, onFinished)
+        val queue = if (transaction) transactions else general
+        val limit = if (transaction) MAX_TRANSACTION_QUEUE else MAX_GENERAL_QUEUE
+        synchronized(queue) {
+            while (queue.size >= limit) queue.poll()
+            queue.offer(job)
+        }
         startWorker()
     }
 
@@ -70,6 +78,7 @@ object VoiceAnnouncementManager {
             wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MitraAbadi:TransactionVoice")
             wakeLock.acquire(180_000L)
             val prefs = job.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            if (job.transaction && !prefs.getBoolean("voice_enabled", true)) return
             val localVoice = prefs.getString("voice_provider", "local_nina") == "local_nina"
             if (localVoice) {
                 file = LocalFemaleTts.synthesize(job.context, job.text)
@@ -119,14 +128,12 @@ object VoiceAnnouncementManager {
             }
             val readyFile = file ?: return
             if (!readyFile.exists() || readyFile.length() == 0L) return
-            if (!completionSent) try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }
-            completionSent = true
             val ready = CountDownLatch(1)
             val audioFile = readyFile
             main.post { play(audioFile, job.context) { ready.countDown() } }
-            if (!ready.await(90, TimeUnit.SECONDS)) {
+            if (!ready.await(150, TimeUnit.SECONDS)) {
                 main.post { audioFile.delete() }
-                Log.w("SmartMoneyVoice", "Voice playback timed out")
+                Log.w("SmartMoneyVoice", "Voice playback timed out; queue will advance")
             }
         } catch (e: Exception) {
             Log.e("SmartMoneyVoice", "Voice announcement failed", e)
@@ -139,47 +146,56 @@ object VoiceAnnouncementManager {
     }
 
     private fun play(file: File, context: Context, finished: () -> Unit) {
+        val completed = AtomicBoolean(false)
+        var player: MediaPlayer? = null
+        val watchdog = Runnable {
+            if (completed.compareAndSet(false, true)) {
+                Log.w("SmartMoneyVoice", "Playback watchdog stopped a stuck announcement")
+                try { player?.stop() } catch (_: Exception) {}
+                try { player?.release() } catch (_: Exception) {}
+                player = null
+                file.delete()
+                finished()
+            }
+        }
+        main.postDelayed(watchdog, 120_000L)
+        fun finishOnce() {
+            if (!completed.compareAndSet(false, true)) return
+            main.removeCallbacks(watchdog)
+            try { player?.release() } catch (_: Exception) {}
+            player = null
+            file.delete()
+            finished()
+        }
         try {
-            val player = MediaPlayer()
-            // Route speech explicitly to Android's ALARM stream so its volume is controlled
-            // only by the alarm-volume slider, not media or notification volume.
-            player.setAudioAttributes(AudioAttributes.Builder()
+            player = MediaPlayer()
+            val mp = player!!
+            // Route speech explicitly to Android's ALARM stream.
+            mp.setAudioAttributes(AudioAttributes.Builder()
                 .setLegacyStreamType(AudioManager.STREAM_ALARM).build())
-            player.setVolume(1.0f, 1.0f)
-            player.setDataSource(file.absolutePath)
-            player.setOnPreparedListener { mp ->
+            mp.setVolume(1.0f, 1.0f)
+            mp.setDataSource(file.absolutePath)
+            mp.setOnPreparedListener {
                 val startPlayback = {
-                    try { mp.start() } catch (e: Exception) {
+                    if (!completed.get()) try { it.start() } catch (e: Exception) {
                         Log.w("SmartMoneyVoice", "Unable to start announcement", e)
-                        try { mp.release() } catch (_: Exception) {}
-                        file.delete()
-                        finished()
+                        finishOnce()
                     }
                 }
                 if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("announce_chime", true)) {
-                    // Play the signature first, then speak. This prevents the two sounds overlapping.
                     premiumChime(context) { startPlayback() }
-                } else {
-                    startPlayback()
-                }
+                } else startPlayback()
             }
-            player.setOnCompletionListener {
-                try { it.release() } catch (_: Exception) {}
-                file.delete()
-                finished()
-            }
-            player.setOnErrorListener { mp, what, extra ->
+            mp.setOnCompletionListener { finishOnce() }
+            mp.setOnErrorListener { _, what, extra ->
                 Log.w("SmartMoneyVoice", "MediaPlayer error $what/$extra")
-                try { mp.release() } catch (_: Exception) {}
-                file.delete()
-                finished()
+                finishOnce()
                 true
             }
-            player.prepareAsync()
+            mp.prepareAsync()
         } catch (e: Exception) {
             Log.e("SmartMoneyVoice", "Unable to prepare voice audio", e)
-            file.delete()
-            finished()
+            finishOnce()
         }
     }
 

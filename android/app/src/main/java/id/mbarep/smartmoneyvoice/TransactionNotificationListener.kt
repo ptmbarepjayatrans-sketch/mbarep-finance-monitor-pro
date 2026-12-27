@@ -20,12 +20,18 @@ import java.net.URL
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.ArrayDeque
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.sin
 
 class TransactionNotificationListener : NotificationListenerService() {
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = ThreadPoolExecutor(
+        1, 1, 0L, TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(128),
+        ThreadPoolExecutor.AbortPolicy()
+    )
     private val recent = LinkedHashMap<String, Long>()
 
     override fun onListenerConnected() {

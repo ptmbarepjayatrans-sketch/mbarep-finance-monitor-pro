@@ -45,8 +45,8 @@ jobs:
           test "$(stat -c%s android/app/src/main/assets/voice/arbotts_v3_nina_fp32.onnx)" -gt 50000000
           test "$(stat -c%s android/app/src/main/assets/voice/arbotts_v3_nina_fp32.onnx.json)" -gt 1000
           mkdir -p android/app/src/main/assets/sounds
-          curl -fL --retry 4 --retry-delay 3 \\
-            https://upload.wikimedia.org/wikipedia/commons/f/fa/GLASS_BELL_TAPPING_SOUND.wav \\
+          curl -fL --retry 4 --retry-delay 3 \
+            https://upload.wikimedia.org/wikipedia/commons/f/fa/GLASS_BELL_TAPPING_SOUND.wav \
             -o android/app/src/main/assets/sounds/glass-bell.wav
           test "$(stat -c%s android/app/src/main/assets/sounds/glass-bell.wav)" -gt 50000
           echo "f1179780f731b27309048ee7e8934e122f56a221  android/app/src/main/assets/sounds/glass-bell.wav" | sha1sum -c -

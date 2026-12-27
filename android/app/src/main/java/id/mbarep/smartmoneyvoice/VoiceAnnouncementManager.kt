@@ -50,8 +50,12 @@ object VoiceAnnouncementManager {
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return@Thread
-                } catch (e: Exception) {
-                    Log.e("SmartMoneyVoice", "Voice queue worker failed", e)
+                } catch (e: Throwable) {
+                    Log.e("SmartMoneyVoice", "Voice queue worker failed; continuing safely", e)
+                    if (e is OutOfMemoryError) {
+                        try { LocalFemaleTts.release() } catch (_: Throwable) {}
+                        System.gc()
+                    }
                 }
             }
         }, "SmartMoneyVoice-Queue").apply { isDaemon = true }.start()
@@ -169,16 +173,11 @@ object VoiceAnnouncementManager {
                 main.post { audioFile.delete() }
                 Log.w("SmartMoneyVoice", "Voice playback timed out; queue will advance")
             }
-        } catch (e: OutOfMemoryError) {
-            // The embedded neural model is memory intensive on entry-level phones.
-            // Fail this announcement cleanly and release native model memory instead of killing the queue worker.
-            Log.e("SmartMoneyVoice", "Not enough memory for this voice announcement; releasing local voice engine")
-            try { LocalFemaleTts.release() } catch (_: Exception) {}
-            try { file?.delete() } catch (_: Exception) {}
-            System.gc()
-        } catch (e: Exception) {
-            Log.e("SmartMoneyVoice", "Voice announcement failed", e)
-            file?.delete()
+        } catch (e: Throwable) {
+            Log.e("SmartMoneyVoice", "Voice announcement failed safely", e)
+            try { LocalFemaleTts.release() } catch (_: Throwable) {}
+            try { file?.delete() } catch (_: Throwable) {}
+            if (e is OutOfMemoryError) System.gc()
         } finally {
             connection?.disconnect()
             if (!completionSent) try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }

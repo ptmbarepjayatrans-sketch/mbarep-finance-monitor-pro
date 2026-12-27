@@ -107,12 +107,12 @@ class TransactionNotificationListener : NotificationListenerService() {
         // Short premium announcement: chime, source, direction, optional sender and amount.
         val spoken = buildList {
             if (prefs.getBoolean("announce_bank", true)) add(bankShort + ".")
-            add(if (incoming) "Dana masuk." else if (outgoing) "Dana keluar." else "Transaksi.")
-            if (incoming && !sender.isNullOrBlank()) add("Dari $sender.")
+            if (incoming && !sender.isNullOrBlank()) add("Dana masuk dari $sender.")
+            else add(if (incoming) "Dana masuk." else if (outgoing) "Dana keluar." else "Transaksi.")
             if (prefs.getBoolean("announce_details", true)) {
                 TransactionTextParser.extractDetails(rawText)?.let { add("Keterangan $it.") }
             }
-            if (!amountWords.isNullOrBlank()) add("Rp $amountWords.")
+            if (!amountWords.isNullOrBlank()) add("Sebesar $amountWords rupiah.")
         }.joinToString(" ").take(220)
 
         val normalized = rawText.lowercase().replace(Regex("\\s+"), " ").trim()

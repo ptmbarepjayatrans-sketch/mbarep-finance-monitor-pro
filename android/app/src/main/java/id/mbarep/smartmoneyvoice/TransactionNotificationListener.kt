@@ -46,10 +46,11 @@ class TransactionNotificationListener : NotificationListenerService() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val selected = prefs.getStringSet("selected_packages", emptySet()).orEmpty()
         if (selected.isEmpty() || !selected.contains(sbn.packageName)) return
-        if (!prefs.getBoolean("online_voice_consent", false)) return
         if (!prefs.getBoolean("voice_enabled", true)) return
+        val localVoice = prefs.getString("voice_provider", "local_nina") == "local_nina"
+        if (!localVoice && !prefs.getBoolean("online_voice_consent", false)) return
         val endpoint = prefs.getString("voice_endpoint", "").orEmpty()
-        if (!endpoint.startsWith("https://")) return
+        if (!localVoice && !endpoint.startsWith("https://")) return
 
         val extras = sbn.notification.extras
         val title = extras.getCharSequence("android.title")?.toString().orEmpty()

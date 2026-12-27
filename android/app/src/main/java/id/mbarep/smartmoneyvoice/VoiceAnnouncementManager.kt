@@ -141,10 +141,10 @@ object VoiceAnnouncementManager {
                     }
                 }
                 if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("announce_chime", true)) {
-                    premiumChime(startPlayback)
-                } else {
-                    startPlayback()
+                    // Fire the short chime in parallel; never make speech wait for the chime to finish.
+                    premiumChime { }
                 }
+                startPlayback()
             }
             player.setOnCompletionListener {
                 try { it.release() } catch (_: Exception) {}

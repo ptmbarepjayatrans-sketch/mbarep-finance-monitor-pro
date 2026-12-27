@@ -29,14 +29,10 @@ object TransactionTextParser {
         transactionMarkers.any { containsMarker(text, it) }
 
     fun direction(text: String): Direction {
-        // Choose the first explicit direction cue in the message. If both directions
-        // appear at the same position or are otherwise ambiguous, do not guess.
-        val incomingAt = incomingMarkers.mapNotNull { marker ->
-            text.lowercase().indexOf(Regex.escape(marker).replace("\\ ", "\\\\s+").toRegex()).takeIf { it >= 0 }
-        }.minOrNull()
-        val outgoingAt = outgoingMarkers.mapNotNull { marker ->
-            text.lowercase().indexOf(Regex.escape(marker).replace("\\ ", "\\\\s+").toRegex()).takeIf { it >= 0 }
-        }.minOrNull()
+        // Choose the first explicit direction cue. Conflicting cues are not guessed.
+        val normalized = text.lowercase()
+        val incomingAt = incomingMarkers.map { normalized.indexOf(it) }.filter { it >= 0 }.minOrNull()
+        val outgoingAt = outgoingMarkers.map { normalized.indexOf(it) }.filter { it >= 0 }.minOrNull()
         return when {
             incomingAt == null && outgoingAt == null -> Direction.UNKNOWN
             incomingAt != null && outgoingAt == null -> Direction.INCOMING

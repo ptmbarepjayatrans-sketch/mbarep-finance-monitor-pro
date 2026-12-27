@@ -1,0 +1,5 @@
+Mitra Abadi Smart Money Voice Premium
+Version: 2.0.0
+Voice: ArboTTS Nina v3, bundled offline
+Model is packaged in APK assets/voice; no first-run model download.
+Target ABIs: arm64-v8a, armeabi-v7a

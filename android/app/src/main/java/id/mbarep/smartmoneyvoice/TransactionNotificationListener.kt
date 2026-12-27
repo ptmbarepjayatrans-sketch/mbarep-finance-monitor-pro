@@ -43,6 +43,9 @@ class TransactionNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // Ignore grouped summaries and persistent service notifications; they are not transaction events.
+        if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val selected = prefs.getStringSet("selected_packages", emptySet()).orEmpty()
         if (selected.isEmpty() || !selected.contains(sbn.packageName)) return
@@ -76,8 +79,8 @@ class TransactionNotificationListener : NotificationListenerService() {
         )
         if (sensitivePatterns.any { it.containsMatchIn(rawText) }) return
 
-        // Replace recognized transaction alerts from selected banking apps with our single unified alert.
-        try { cancelNotification(sbn.key) } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to dismiss source transaction notification", e) }
+        // Keep the original bank notification visible. Android does not grant this app
+        // permission to silence another app safely; users can mute its channel in Settings.
 
         val bank = detectBankName(rawText, sbn.packageName)
         val amount = extractAmount(rawText)
@@ -114,10 +117,12 @@ class TransactionNotificationListener : NotificationListenerService() {
             recent.filterValues { now - it > 10 * 60_000L }.keys.toList().forEach { recent.remove(it) }
             while (recent.size > 200) recent.remove(recent.keys.first())
         }
-        showSingleNotification(
-            if (incoming) "Pembayaran diterima • $bank" else if (outgoing) "Transaksi diproses • $bank" else "Pembaruan transaksi • $bank",
-            listOf(amount?.let { "Nominal Rp $it" }, "Transaksi terdeteksi").filterNotNull().joinToString(" • ").ifBlank { "Ketuk untuk melihat aplikasi." }
-        )
+        if (prefs.getBoolean("show_single_notification", true)) {
+            showSingleNotification(
+                if (incoming) "Dana masuk • $bank" else if (outgoing) "Dana keluar • $bank" else "Transaksi • $bank",
+                listOf(amount?.let { "Nominal Rp $it" }, "Notifikasi sumber tetap tersedia").filterNotNull().joinToString(" • ").ifBlank { "Transaksi terdeteksi." }
+            )
+        }
         VoiceAnnouncementManager.enqueue(this, endpoint, spoken, transaction = true)
     }
 

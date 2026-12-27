@@ -122,6 +122,5 @@ object LocalFemaleTts {
     fun release() {
         try { engine?.release() } catch (e: Exception) { Log.w(TAG, "Release TTS engine failed", e) }
         engine = null
-        initialized = false
     }
 }

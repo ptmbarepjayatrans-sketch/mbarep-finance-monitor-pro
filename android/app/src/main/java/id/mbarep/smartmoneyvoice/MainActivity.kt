@@ -320,9 +320,10 @@ class MainActivity : Activity() {
         val selected = prefs.getStringSet("selected_packages", emptySet())?.size ?: 0
         val voice = prefs.getString("voice_provider", "local_nina") == "local_nina"
         val enabledVoice = prefs.getBoolean("voice_enabled", true)
+        val listenerConnected = prefs.getBoolean("listener_connected", false)
         val notificationPermission = android.os.Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nIzin notifikasi aplikasi: ${if (notificationPermission) "AKTIF" else "BELUM AKTIF"}\nAplikasi dipantau: $selected\nLayanan suara: ${if (voice) "Nina lokal gratis" else "belum dikonfigurasi"}\nPembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
+        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nIzin notifikasi aplikasi: ${if (notificationPermission) "AKTIF" else "BELUM AKTIF"}\nLayanan pemantau: ${if (listenerConnected) "TERHUBUNG" else "BELUM TERHUBUNG"}\nAplikasi dipantau: $selected\nLayanan suara: ${if (voice) "Nina lokal gratis" else "belum dikonfigurasi"}\nPembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
     }
 
     private fun testVoice(endpoint: String) {

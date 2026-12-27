@@ -9,8 +9,8 @@ android {
         applicationId = "id.mbarep.smartmoneyvoice"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.1.3"
+        versionCode = 7
+        versionName = "2.1.4"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }

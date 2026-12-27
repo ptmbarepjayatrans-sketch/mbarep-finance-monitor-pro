@@ -69,7 +69,7 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, VoiceStudioActivity::class.java)) }
         })
         root.addView(TextView(this).apply {
-            text = "Layanan notifikasi tetap bekerja saat aplikasi ditutup. Di OPPO, izinkan penggunaan baterai tanpa pembatasan dan aktifkan mulai otomatis jika tersedia."
+            text = "Layanan notifikasi berjalan melalui sistem Android, termasuk saat layar terkunci atau aplikasi ditutup dari layar terbaru. Di OPPO, aktifkan Mulai Otomatis dan izinkan baterai tanpa pembatasan agar lebih andal."
             textSize = 12f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, 4, 0, pad)
@@ -151,7 +151,7 @@ class MainActivity : Activity() {
                         this@MainActivity, "",
                         "Halo, ini suara perempuan lokal Mitra Abadi. Dana masuk sebesar satu juta dua ratus lima puluh ribu rupiah."
                     )
-                    Toast.makeText(this@MainActivity, "Tes suara diproses di perangkat. Unduhan model pertama kali dapat memerlukan waktu.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "Tes suara diproses langsung di perangkat menggunakan model yang sudah tertanam di APK.", Toast.LENGTH_LONG).show()
                 }
             }
         })
@@ -160,7 +160,7 @@ class MainActivity : Activity() {
             setOnClickListener { updateStatus(status) }
         })
         root.addView(TextView(this).apply {
-            text = "Privasi: notifikasi aplikasi pilihan diproses di perangkat. PIN, OTP, kata sandi, dan kode verifikasi disaring. Suara dibuat lokal setelah model diunduh; teks transaksi tidak dikirim ke layanan TTS online dan audio sementara dihapus setelah diputar."
+            text = "Privasi: notifikasi aplikasi pilihan diproses di perangkat. PIN, OTP, kata sandi, dan kode verifikasi disaring. Suara dibuat lokal dari model di dalam APK; teks transaksi tidak dikirim ke layanan TTS online dan audio sementara dihapus setelah diputar."
             textSize = 12f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, pad * 2, 0, 0)

@@ -61,6 +61,13 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         })
         root.addView(Button(this).apply {
+            text = "HENTIKAN SUARA & ANTREAN"
+            setOnClickListener {
+                VoiceAnnouncementManager.stopAll()
+                Toast.makeText(this@MainActivity, "Suara dihentikan dan antrean dikosongkan.", Toast.LENGTH_SHORT).show()
+            }
+        })
+        root.addView(Button(this).apply {
             text = "✦  PENGATURAN TRANSAKSI"
             setOnClickListener { startActivity(Intent(this@MainActivity, BatterySettingsActivity::class.java)) }
         })

@@ -26,28 +26,12 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
-      - name: Download Sherpa ONNX Android runtime
+      - name: Verify lightweight offline assets
         run: |
-          mkdir -p android/app/libs
-          curl -fL --retry 3 --retry-delay 2 \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar \
-            -o android/app/libs/sherpa-onnx.aar
-          test "$(stat -c%s android/app/libs/sherpa-onnx.aar)" -gt 50000000
-      - name: Bundle Nina Indonesian voice model inside APK
-        run: |
-          mkdir -p android/app/src/main/assets/voice
-          curl -fL --retry 4 --retry-delay 3 \
-            https://huggingface.co/arbo-team/arbotts-nina-v3/resolve/main/arbotts_v3_nina_fp32.onnx \
-            -o android/app/src/main/assets/voice/arbotts_v3_nina_fp32.onnx
-          curl -fL --retry 4 --retry-delay 3 \
-            https://huggingface.co/arbo-team/arbotts-nina-v3/resolve/main/arbotts_v3_nina_fp32.onnx.json \
-            -o android/app/src/main/assets/voice/arbotts_v3_nina_fp32.onnx.json
-          test "$(stat -c%s android/app/src/main/assets/voice/arbotts_v3_nina_fp32.onnx)" -gt 50000000
-          test "$(stat -c%s android/app/src/main/assets/voice/arbotts_v3_nina_fp32.onnx.json)" -gt 1000
           test -s android/app/src/main/assets/sounds/glass-bell.wav
           test "$(stat -c%s android/app/src/main/assets/sounds/glass-bell.wav)" -gt 50000
           test "$(head -c 4 android/app/src/main/assets/sounds/glass-bell.wav)" = "RIFF"
-          echo "Using original offline four-note chime bundled in the repository"
+          echo "Using Android system TTS; neural model and native inference runtime are not bundled"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -106,18 +90,14 @@ jobs:
           fi
           for APK in "$DEBUG_APK" "$RELEASE_APK"; do
             echo "Checking $APK"
-            unzip -l "$APK" | grep -q "assets/voice/arbotts_v3_nina_fp32.onnx"
-            unzip -l "$APK" | grep -q "assets/voice/arbotts_v3_nina_fp32.onnx.json"
             unzip -l "$APK" | grep -q "assets/sounds/glass-bell.wav"
-            unzip -l "$APK" | grep -q "lib/arm64-v8a/libsherpa-onnx-jni.so"
-            unzip -l "$APK" | grep -q "lib/armeabi-v7a/libsherpa-onnx-jni.so"
             echo "APK size: $(stat -c%s "$APK") bytes"
             sha256sum "$APK"
           done
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: smart-money-voice-v3.9-debug-and-release
+          name: smart-money-voice-v4.0-lightweight-debug-and-release
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/release/app-release*.apk

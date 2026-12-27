@@ -48,9 +48,18 @@ class TransactionNotificationListener : NotificationListenerService() {
         if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
         val extras = sbn.notification.extras
-        val title = extras.getCharSequence("android.title")?.toString().orEmpty().take(180)
-        val body = (extras.getCharSequence("android.bigText")?.toString()?.takeIf { it.isNotBlank() }
-            ?: extras.getCharSequence("android.text")?.toString().orEmpty()).take(1200)
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().take(180)
+        // Banks and wallets use different templates: bigText, text, textLines and subText.
+        // Merge distinct visible fields so multiline transaction details are not silently lost.
+        val bodyParts = buildList {
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let(::add)
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let(::add)
+            extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let(::add)
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { line ->
+                line?.toString()?.takeIf { it.isNotBlank() }?.let(::add)
+            }
+        }.distinct()
+        val body = bodyParts.joinToString(". ").take(1200)
         val sourcePackage = sbn.packageName
         val notificationKey = sbn.key
         try {

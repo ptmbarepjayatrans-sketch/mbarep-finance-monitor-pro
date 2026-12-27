@@ -4,6 +4,11 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.provider.Settings
 import android.widget.*
 import org.json.JSONObject
@@ -162,7 +167,45 @@ class MainActivity : Activity() {
             setPadding(0, pad * 2, 0, 0)
         })
         setContentView(ScrollView(this).apply { addView(root) })
+        animatePremiumInterface(root)
         updateStatus(status)
+    }
+
+
+    private fun animatePremiumInterface(root: LinearLayout) {
+        // Elegant staggered entrance for every dashboard section.
+        for (index in 0 until root.childCount) {
+            val child = root.getChildAt(index)
+            child.alpha = 0f
+            child.translationY = 22f * resources.displayMetrics.density
+            child.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay((index * 34L).coerceAtMost(680L))
+                .setDuration(520L)
+                .setInterpolator(DecelerateInterpolator(1.7f))
+                .start()
+            if (child is Button) {
+                child.setOnTouchListener { view, event ->
+                    when (event.action) {
+                        android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.975f).scaleY(0.975f).setDuration(90L).start()
+                        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                            view.animate().scaleX(1f).scaleY(1f).setDuration(150L).start()
+                    }
+                    false
+                }
+            }
+        }
+        val logo = root.getChildAt(0)
+        logo.pivotX = logo.width / 2f
+        logo.pivotY = logo.height / 2f
+        ObjectAnimator.ofFloat(logo, View.ALPHA, 0.82f, 1f).apply {
+            duration = 2200L
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            startDelay = 900L
+            start()
+        }
     }
 
     override fun onResume() {

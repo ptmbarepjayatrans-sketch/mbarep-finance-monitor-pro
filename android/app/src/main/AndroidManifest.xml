@@ -12,7 +12,7 @@
         android:theme="@style/AppTheme"
         android:icon="@drawable/mitra_abadi_icon"
         android:roundIcon="@drawable/mitra_abadi_icon"
-        android:label="Mitra Abadi Transport"
+        android:label="Smart Money Voice - Mitra Abadi"
         android:usesCleartextTraffic="false">
         <activity android:name=".BatterySettingsActivity" android:exported="false" />
     <activity android:name=".VoiceStudioActivity" android:exported="false" />

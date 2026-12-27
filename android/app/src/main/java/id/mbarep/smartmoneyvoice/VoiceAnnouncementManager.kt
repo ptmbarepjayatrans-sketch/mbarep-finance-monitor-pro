@@ -24,7 +24,7 @@ import kotlin.math.sin
 
 /**
  * One process-wide voice pipeline for every announcement source.
- * Transaction jobs are served before battery/test jobs; only one MP3 can play at a time.
+ * Transaction jobs are served before optional test announcements; only one audio item plays at a time.
  */
 object VoiceAnnouncementManager {
     private data class Job(val context: Context, val endpoint: String, val text: String, val transaction: Boolean, val generation: Long, val onFinished: (() -> Unit)?)

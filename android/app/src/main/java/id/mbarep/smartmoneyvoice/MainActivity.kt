@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.view.View
@@ -118,7 +117,7 @@ class MainActivity : Activity() {
             setPadding(0, pad, 0, 4)
         })
         root.addView(TextView(this).apply {
-            text = "Mesin suara Nina Bahasa Indonesia diproses langsung di HP. Model sekitar 60 MB diunduh satu kali saat pemakaian pertama; setelah itu pengumuman berjalan offline tanpa API berbayar dan tanpa mengirim isi transaksi ke server."
+            text = "Mesin suara Nina Bahasa Indonesia sudah tertanam di APK. Pengumuman diproses langsung di HP, gratis, dan dapat berjalan offline tanpa unduhan model tambahan atau mengirim isi transaksi ke server."
             textSize = 13f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, 4, 0, pad)

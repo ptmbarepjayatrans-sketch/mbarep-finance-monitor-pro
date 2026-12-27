@@ -127,8 +127,9 @@ object VoiceAnnouncementManager {
         try {
             val player = MediaPlayer()
             player.setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            player.setVolume(1.0f, 1.0f)
             player.setDataSource(file.absolutePath)
             player.setOnPreparedListener { mp ->
                 val startPlayback = {
@@ -181,7 +182,7 @@ object VoiceAnnouncementManager {
                     samples[i] = (wave * envelope * 9000).toInt().coerceIn(-32768, 32767).toShort()
                 }
                 @Suppress("DEPRECATION")
-                val track = AudioTrack(AudioManager.STREAM_NOTIFICATION, rate,
+                val track = AudioTrack(AudioManager.STREAM_ALARM, rate,
                     AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
                     samples.size * 2, AudioTrack.MODE_STATIC)
                 track.write(samples, 0, samples.size)

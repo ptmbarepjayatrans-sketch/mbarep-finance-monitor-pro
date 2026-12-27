@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.media.AudioManager
@@ -57,6 +58,12 @@ class TransactionNotificationListener : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let(::add)
             extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { line ->
                 line?.toString()?.takeIf { it.isNotBlank() }?.let(::add)
+            }
+            // MessagingStyle notifications (used by some wallet/bank chat-style alerts).
+            extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.forEach { item ->
+                val message = item as? Bundle
+                message?.getCharSequence("text")?.toString()
+                    ?.takeIf { it.isNotBlank() }?.let(::add)
             }
         }.distinct()
         val body = bodyParts.joinToString(". ").take(1200)
@@ -157,7 +164,7 @@ class TransactionNotificationListener : NotificationListenerService() {
             manager.createNotificationChannel(NotificationChannel(
                 channelId, "Notifikasi Mitra Abadi", NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Satu notifikasi terbaru untuk transaksi dan peringatan perangkat"
+                description = "Satu notifikasi ringkas untuk pengumuman transaksi"
                 enableVibration(false)
                 setSound(null, null)
             })

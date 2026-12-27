@@ -32,7 +32,7 @@ object TransactionTextParser {
         // Choose the first explicit direction cue. Conflicting cues are not guessed.
         val normalized = text.lowercase()
         fun firstCue(markers: List<String>): Int? = markers.mapNotNull { marker ->
-            Regex("(?<![\\\\p{L}\\\\p{N}])" + Regex.escape(marker) + "(?![\\\\p{L}\\\\p{N}])")
+            Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(marker) + "(?![\\p{L}\\p{N}])")
                 .find(normalized)?.range?.first
         }.minOrNull()
         val incomingAt = firstCue(incomingMarkers)

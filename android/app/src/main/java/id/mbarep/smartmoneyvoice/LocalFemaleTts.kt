@@ -41,9 +41,11 @@ object LocalFemaleTts {
         }
         require(codepoints.isNotEmpty()) { "Tidak ada kalimat yang dapat dibacakan" }
 
+        val speedSetting = app.getSharedPreferences("settings", Context.MODE_PRIVATE).getInt("voice_speed", 24)
+        val speechSpeed = (0.80f + speedSetting.coerceIn(0, 40) * 0.01f).coerceIn(0.80f, 1.20f)
         val generation = GenerationConfig(
             sid = 0,
-            speed = 0.94f,
+            speed = speechSpeed,
             phonemeCodepoints = codepoints
         )
         val audio = tts.generateWithConfig("", generation)

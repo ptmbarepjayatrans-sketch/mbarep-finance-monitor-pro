@@ -23,7 +23,7 @@ class BatterySettingsActivity : Activity() {
             setBackgroundResource(R.drawable.mitra_abadi_background)
         }
         root.addView(TextView(this).apply {
-            text = "PENGATURAN PREMIUM"
+            text = "PENGATURAN TRANSAKSI"
             textSize = 25f; setTypeface(null, android.graphics.Typeface.BOLD)
             gravity = Gravity.CENTER; setTextColor(gold)
         })
@@ -72,26 +72,11 @@ class BatterySettingsActivity : Activity() {
                 }
             }
         })
-        section("BATTERY GUARD")
-        val options = listOf(
-            Triple("battery_low", "Baterai lemah", "Peringatan saat baterai mulai rendah"),
-            Triple("battery_warning_20", "Baterai 20% atau kurang", "Peringatan awal sebelum baterai kritis"),
-            Triple("battery_critical", "Baterai 10% atau kurang", "Peringatan darurat baterai"),
-            Triple("battery_okay", "Baterai kembali normal", "Saat kondisi baterai pulih"),
-            Triple("battery_full", "Baterai penuh (100%)", "Pengingat untuk melepas charger"),
-            Triple("battery_charging", "Charger terhubung", "Saat pengisian daya dimulai"),
-            Triple("battery_unplugged", "Charger dicabut", "Saat kabel pengisi daya dilepas")
-        )
-        options.forEach { (key, label, subtitle) -> toggle(key, label, subtitle) }
         section("KONTROL & PRIVASI")
         toggle("suppress_promotions", "Abaikan notifikasi promosi", "Utamakan notifikasi transaksi; abaikan promo dan pesan pemasaran")
         toggle("show_single_notification", "Tampilkan satu notifikasi ringkas", "Gunakan satu kartu notifikasi Mitra Abadi untuk peringatan terbaru")
-        root.addView(Button(this).apply {
-            text = "▶  TES SUARA PREMIUM"
-            setOnClickListener { BatteryAlertReceiver().playTest(this@BatterySettingsActivity) }
-        })
         root.addView(TextView(this).apply {
-            text = "Catatan privasi: PIN, OTP, kata sandi, dan kode verifikasi tetap disaring. Pengumuman AI membutuhkan internet dan persetujuan suara online. Aplikasi tidak menyimpan riwayat transaksi di server. Mode senyap hanya menghentikan pembacaan transaksi; peringatan keselamatan baterai tetap dapat diumumkan."
+            text = "Catatan privasi: PIN, OTP, kata sandi, dan kode verifikasi tetap disaring. Pengumuman transaksi membutuhkan internet dan persetujuan suara online. Aplikasi tidak menyimpan riwayat transaksi di server. Fitur pengumuman baterai telah dihapus."
             textSize = 12f; setTextColor(muted); setPadding(0, pad, 0, pad)
         })
         root.addView(Button(this).apply { text = "KEMBALI KE BERANDA"; setOnClickListener { finish() } })

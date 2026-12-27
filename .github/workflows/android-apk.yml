@@ -74,7 +74,7 @@ jobs:
       - name: Build premium debug and release APKs
         working-directory: android
         run: gradle --no-daemon --stacktrace testDebugUnitTest lintDebug lintRelease assembleDebug assembleRelease
-      - name: Verify APKs and bundled neural model
+      - name: Verify lightweight APK and offline chime asset
         run: |
           DEBUG_APK=android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$DEBUG_APK"

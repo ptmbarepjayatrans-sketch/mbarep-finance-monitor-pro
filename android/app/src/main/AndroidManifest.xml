@@ -14,14 +14,6 @@
         android:usesCleartextTraffic="false">
         <activity android:name=".BatterySettingsActivity" android:exported="false" />
     <activity android:name=".VoiceStudioActivity" android:exported="false" />
-        <receiver android:name=".BatteryAlertReceiver" android:enabled="true" android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BATTERY_LOW" />
-                <action android:name="android.intent.action.BATTERY_OKAY" />
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
-                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
-            </intent-filter>
-        </receiver>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

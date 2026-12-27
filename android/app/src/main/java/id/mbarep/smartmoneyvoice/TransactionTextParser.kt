@@ -9,7 +9,7 @@ object TransactionTextParser {
 
     private val incomingMarkers = listOf(
         "dana masuk", "uang masuk", "diterima", "menerima", "penerimaan",
-        "kredit", "incoming", "received", "transfer masuk", "transfer dari"
+        "kredit", "incoming", "received", "transfer masuk", "transfer dari", "top up", "topup", "isi saldo", "saldo bertambah"
     )
     private val outgoingMarkers = listOf(
         "dana keluar", "uang keluar", "dikirim", "mengirim", "debit",

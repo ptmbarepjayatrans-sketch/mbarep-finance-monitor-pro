@@ -182,7 +182,7 @@ class MainActivity : Activity() {
                 if (!voiceEnabled.isChecked) {
                     Toast.makeText(this@MainActivity, "Aktifkan pembacaan suara terlebih dahulu.", Toast.LENGTH_SHORT).show()
                 } else {
-                    prefs.edit().putString("voice_provider", "local_nina").apply()
+                    prefs.edit().putString("voice_provider", "local_nina").commit()
                     VoiceAnnouncementManager.enqueue(
                         this@MainActivity, "",
                         "Halo, ini suara perempuan lokal Mitra Abadi. Dana masuk sebesar satu juta dua ratus lima puluh ribu rupiah."

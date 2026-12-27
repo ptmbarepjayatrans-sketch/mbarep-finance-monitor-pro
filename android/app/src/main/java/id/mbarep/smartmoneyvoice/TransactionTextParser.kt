@@ -31,8 +31,12 @@ object TransactionTextParser {
     fun direction(text: String): Direction {
         // Choose the first explicit direction cue. Conflicting cues are not guessed.
         val normalized = text.lowercase()
-        val incomingAt = incomingMarkers.map { normalized.indexOf(it) }.filter { it >= 0 }.minOrNull()
-        val outgoingAt = outgoingMarkers.map { normalized.indexOf(it) }.filter { it >= 0 }.minOrNull()
+        fun firstCue(markers: List<String>): Int? = markers.mapNotNull { marker ->
+            Regex("(?<![\\\\p{L}\\\\p{N}])" + Regex.escape(marker) + "(?![\\\\p{L}\\\\p{N}])")
+                .find(normalized)?.range?.first
+        }.minOrNull()
+        val incomingAt = firstCue(incomingMarkers)
+        val outgoingAt = firstCue(outgoingMarkers)
         return when {
             incomingAt == null -> if (outgoingAt == null) Direction.UNKNOWN else Direction.OUTGOING
             outgoingAt == null -> Direction.INCOMING

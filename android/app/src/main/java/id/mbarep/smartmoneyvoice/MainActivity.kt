@@ -54,11 +54,17 @@ class MainActivity : Activity() {
         root.addView(status)
         root.addView(Button(this).apply {
             text = "AKTIFKAN AKSES NOTIFIKASI"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            setOnClickListener {
+                try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                catch (e: Exception) { Toast.makeText(this@MainActivity, "Pengaturan akses notifikasi tidak dapat dibuka di perangkat ini.", Toast.LENGTH_LONG).show() }
+            }
         })
         root.addView(Button(this).apply {
             text = "IZINKAN BERJALAN DI LATAR BELAKANG"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            setOnClickListener {
+                try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                catch (e: Exception) { Toast.makeText(this@MainActivity, "Buka Pengaturan Android > Baterai > Optimasi baterai untuk mengizinkan aplikasi berjalan.", Toast.LENGTH_LONG).show() }
+            }
         })
         root.addView(Button(this).apply {
             text = "HENTIKAN SUARA & ANTREAN"
@@ -69,11 +75,17 @@ class MainActivity : Activity() {
         })
         root.addView(Button(this).apply {
             text = "✦  PENGATURAN TRANSAKSI"
-            setOnClickListener { startActivity(Intent(this@MainActivity, BatterySettingsActivity::class.java)) }
+            setOnClickListener {
+                try { startActivity(Intent(this@MainActivity, BatterySettingsActivity::class.java)) }
+                catch (e: Exception) { Toast.makeText(this@MainActivity, "Pengaturan transaksi gagal dibuka: ${e.message}", Toast.LENGTH_LONG).show() }
+            }
         })
         root.addView(Button(this).apply {
             text = "🎙  VOICE STUDIO – ATUR SUARA"
-            setOnClickListener { startActivity(Intent(this@MainActivity, VoiceStudioActivity::class.java)) }
+            setOnClickListener {
+                try { startActivity(Intent(this@MainActivity, VoiceStudioActivity::class.java)) }
+                catch (e: Exception) { Toast.makeText(this@MainActivity, "Voice Studio gagal dibuka: ${e.message}", Toast.LENGTH_LONG).show() }
+            }
         })
         root.addView(TextView(this).apply {
             text = "Layanan notifikasi berjalan melalui sistem Android, termasuk saat layar terkunci atau aplikasi ditutup dari layar terbaru. Di OPPO, aktifkan Mulai Otomatis dan izinkan baterai tanpa pembatasan agar lebih andal."
@@ -112,7 +124,7 @@ class MainActivity : Activity() {
             text = "SIMPAN APLIKASI PILIHAN"
             setOnClickListener {
                 val selected = appChecks.filterValues { it.isChecked }.keys
-                prefs.edit().putStringSet("selected_packages", selected.toSet()).apply()
+                prefs.edit().putStringSet("selected_packages", selected.toSet()).commit()
                 Toast.makeText(this@MainActivity, "${selected.size} aplikasi dipilih.", Toast.LENGTH_SHORT).show()
                 updateStatus(status)
             }
@@ -159,7 +171,7 @@ class MainActivity : Activity() {
                     .putString("voice_provider", "local_nina")
                     .putBoolean("voice_enabled", voiceEnabled.isChecked)
                     .putBoolean("online_voice_consent", false)
-                    .apply()
+                    .commit()
                 Toast.makeText(this@MainActivity, "Mode suara lokal gratis disimpan.", Toast.LENGTH_SHORT).show()
                 updateStatus(status)
             }

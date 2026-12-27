@@ -29,9 +29,22 @@ object TransactionTextParser {
         transactionMarkers.any { containsMarker(text, it) }
 
     fun direction(text: String): Direction {
-        if (incomingMarkers.any { containsMarker(text, it) }) return Direction.INCOMING
-        if (outgoingMarkers.any { containsMarker(text, it) }) return Direction.OUTGOING
-        return Direction.UNKNOWN
+        // Choose the first explicit direction cue in the message. If both directions
+        // appear at the same position or are otherwise ambiguous, do not guess.
+        val incomingAt = incomingMarkers.mapNotNull { marker ->
+            text.lowercase().indexOf(Regex.escape(marker).replace("\\ ", "\\\\s+").toRegex()).takeIf { it >= 0 }
+        }.minOrNull()
+        val outgoingAt = outgoingMarkers.mapNotNull { marker ->
+            text.lowercase().indexOf(Regex.escape(marker).replace("\\ ", "\\\\s+").toRegex()).takeIf { it >= 0 }
+        }.minOrNull()
+        return when {
+            incomingAt == null && outgoingAt == null -> Direction.UNKNOWN
+            incomingAt != null && outgoingAt == null -> Direction.INCOMING
+            incomingAt == null && outgoingAt != null -> Direction.OUTGOING
+            incomingAt!! < outgoingAt!! -> Direction.INCOMING
+            outgoingAt < incomingAt -> Direction.OUTGOING
+            else -> Direction.UNKNOWN
+        }
     }
 
     fun extractAmount(text: String): String? {

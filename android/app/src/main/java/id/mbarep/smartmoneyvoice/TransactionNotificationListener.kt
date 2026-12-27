@@ -65,10 +65,10 @@ class TransactionNotificationListener : NotificationListenerService() {
         val lower = rawText.lowercase()
         val promoWords = listOf("promo", "cashback", "voucher", "diskon", "penawaran", "newsletter", "iklan")
         if (prefs.getBoolean("suppress_promotions", true) && promoWords.any { lower.contains(it) } && !listOf("berhasil", "diterima", "transfer", "pembayaran").any { lower.contains(it) }) return
-        val transactionWords = listOf("transfer", "diterima", "pembayaran", "top up", "topup", "masuk", "keluar", "debit", "kredit", "transaksi", "menerima", "mengirim", "dibayar", "penerimaan", "mutasi", "payment")
-        if (transactionWords.none { lower.contains(it) }) return
-        val incoming = listOf("diterima", "masuk", "menerima", "kredit", "top up", "topup", "incoming").any { lower.contains(it) }
-        val outgoing = listOf("dikirim", "keluar", "transfer", "debit", "pembayaran", "dibayar", "payment").any { lower.contains(it) }
+        if (!TransactionTextParser.isTransaction(rawText)) return
+        val direction = TransactionTextParser.direction(rawText)
+        val incoming = direction == TransactionTextParser.Direction.INCOMING
+        val outgoing = direction == TransactionTextParser.Direction.OUTGOING
         if (incoming && !prefs.getBoolean("announce_incoming", true)) return
         if (!incoming && outgoing && !prefs.getBoolean("announce_outgoing", true)) return
         if (BatterySettingsActivity.isQuietNow(prefs)) return
@@ -83,8 +83,8 @@ class TransactionNotificationListener : NotificationListenerService() {
         // permission to silence another app safely; users can mute its channel in Settings.
 
         val bank = detectBankName(rawText, sbn.packageName)
-        val amount = extractAmount(rawText)
-        val sender = if (prefs.getBoolean("announce_sender", true)) extractSender(rawText) else null
+        val amount = TransactionTextParser.extractAmount(rawText)
+        val sender = if (prefs.getBoolean("announce_sender", true)) TransactionTextParser.extractSender(rawText) else null
         val bankShort = when (bank) {
             "Bank Central Asia" -> "BCA"
             "Bank Rakyat Indonesia" -> "BRI"
@@ -105,16 +105,17 @@ class TransactionNotificationListener : NotificationListenerService() {
             add(if (incoming) "Dana masuk." else if (outgoing) "Dana keluar." else "Transaksi.")
             if (incoming && !sender.isNullOrBlank()) add("Dari $sender.")
             if (prefs.getBoolean("announce_details", true)) {
-                extractDetails(rawText)?.let { add("Keterangan $it.") }
+                TransactionTextParser.extractDetails(rawText)?.let { add("Keterangan $it.") }
             }
             if (!amountWords.isNullOrBlank()) add("Rp $amountWords.")
         }.joinToString(" ").take(220)
 
-        val key = "${sbn.packageName}:${rawText.lowercase().hashCode()}"
+        val normalized = rawText.lowercase().replace(Regex("\\s+"), " ").trim()
+        val key = "${sbn.packageName}:${sbn.key}:${normalized.hashCode()}"
         val now = System.currentTimeMillis()
         synchronized(recent) {
             val previous = recent[key]
-            if (previous != null && now - previous < 90_000L) return
+            if (previous != null && now - previous < 20_000L) return
             recent[key] = now
             recent.filterValues { now - it > 10 * 60_000L }.keys.toList().forEach { recent.remove(it) }
             while (recent.size > 200) recent.remove(recent.keys.first())
@@ -189,56 +190,6 @@ class TransactionNotificationListener : NotificationListenerService() {
         known.firstOrNull { (_, aliases) -> aliases.any { source.contains(it) } }?.let { return it.first }
         val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString() } catch (_: Exception) { "" }
         return label.takeIf { it.isNotBlank() } ?: "aplikasi keuangan"
-    }
-
-    private fun extractSender(text: String): String? {
-        val patterns = listOf(
-            Regex("(?i)(?:nama pengirim|pengirim|dari|sender|from)\\s*[:：-]?\\s*([\\p{L}][\\p{L} .'-]{1,38}?)(?=\\s+(?:berhasil|telah|pada|sebesar|senilai|dengan|untuk|melalui|ke rekening|dari rekening)\\b|[,.;\\n]|$)")
-        )
-        for (pattern in patterns) {
-            val value = pattern.find(text)?.groupValues?.getOrNull(1)?.trim()
-                ?.trimEnd('.', ',', ';', ':')
-                ?.replace(Regex("\\s+"), " ")
-            if (!value.isNullOrBlank() && value.length <= 40) return value
-        }
-        return null
-    }
-
-    private fun extractDetails(text: String): String? {
-        val match = Regex("(?i)(?:keterangan|berita|catatan|deskripsi)\\s*[:：-]?\\s*([^\\n.;]{3,60})").find(text)
-            ?: return null
-        val value = match.groupValues.getOrNull(1)?.trim()?.replace(Regex("\\s+"), " ")
-            ?.trim(',', ':', '-', ' ')
-            ?: return null
-        if (value.length !in 3..60) return null
-        if (Regex("\\d{6,}").containsMatchIn(value)) return null
-        if (Regex("(?i)\\b(otp|pin|password|kata sandi|kode|rekening|account)\\b").containsMatchIn(value)) return null
-        return value
-    }
-
-    private fun extractAmount(text: String): String? {
-        val match = Regex("(?i)(?:rp\\.?|idr)\\s*([0-9][0-9.,]*)|(?:nominal|sebesar|jumlah)\\s*(?:rp\\.?|idr)?\\s*([0-9][0-9.,]*)").find(text) ?: return null
-        val raw = match.groups[1]?.value ?: match.groups[2]?.value ?: return null
-        val normalized = raw.replace(Regex("[,.][0-9]{2}$"), "")
-        val value = normalized.filter { it.isDigit() }.toLongOrNull() ?: return null
-        if (value <= 0L || value > 999_999_999_999L) return null
-        return numberToIndonesian(value)
-    }
-
-    private fun numberToIndonesian(value: Long): String {
-        val words = listOf("nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas")
-        fun say(n: Long): String = when {
-            n < 12 -> words[n.toInt()]
-            n < 20 -> say(n - 10) + " belas"
-            n < 100 -> say(n / 10) + " puluh" + if (n % 10 > 0) " " + say(n % 10) else ""
-            n < 200 -> "seratus" + if (n > 100) " " + say(n - 100) else ""
-            n < 1000 -> say(n / 100) + " ratus" + if (n % 100 > 0) " " + say(n % 100) else ""
-            n < 2000 -> "seribu" + if (n > 1000) " " + say(n - 1000) else ""
-            n < 1_000_000 -> say(n / 1000) + " ribu" + if (n % 1000 > 0) " " + say(n % 1000) else ""
-            n < 1_000_000_000 -> say(n / 1_000_000) + " juta" + if (n % 1_000_000 > 0) " " + say(n % 1_000_000) else ""
-            else -> say(n / 1_000_000_000) + " miliar" + if (n % 1_000_000_000 > 0) " " + say(n % 1_000_000_000) else ""
-        }
-        return say(value)
     }
 
     private fun readBoundedAudio(input: java.io.InputStream): ByteArray {

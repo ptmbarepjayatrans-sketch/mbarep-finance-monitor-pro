@@ -252,7 +252,7 @@ class MainActivity : Activity() {
             if (pkg == packageName) null else Triple(pkg, info.loadLabel(packageManager).toString(), info)
         }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
         apps.forEach { (pkg, label, _) ->
-            val defaultChecked = saved?.contains(pkg) ?: true
+            val defaultChecked = saved?.contains(pkg) ?: false
             val check = CheckBox(this).apply {
                 text = label
                 textSize = 14f

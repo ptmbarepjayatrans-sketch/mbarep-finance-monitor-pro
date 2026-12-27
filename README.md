@@ -55,6 +55,26 @@ npm run dev
 - Direktur: Kiki Dafit Pratama
 - Bidang: Travel, Carter, Rental Mobil, Pariwisata
 - Platform: MBAREP FINANCE MONITOR PRO
-- Versi aplikasi Android: 2.1.3
+- Versi aplikasi Android: 2.1.4
 
 **Built with ❤️ for Enterprise Financial Management**
+## Android APK and release signing
+
+The Android app is built by GitHub Actions from `android/`. The workflow runs parser unit tests, Android Lint for debug/release, builds both variants, and verifies the bundled offline Nina voice model, chime, and ARM native libraries.
+
+### Owner-controlled release signing
+
+The repository does **not** contain a signing key. To produce an installable, permanently signed release APK, the owner must create and safely back up a private Android upload/release keystore, then add these four repository Actions secrets:
+
+- `ANDROID_KEYSTORE_BASE64`: Base64-encoded keystore file.
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password.
+- `ANDROID_KEY_ALIAS`: key alias.
+- `ANDROID_KEY_PASSWORD`: key password.
+
+Only add a keystore that the owner has securely backed up in at least two private locations. Never commit the keystore, passwords, or base64 contents to the repository or share them in chat. The workflow writes the keystore only to the temporary GitHub runner and removes it after the job. When all four secrets exist, it signs and verifies `app-release.apk`; otherwise it deliberately produces `app-release-unsigned.apk`.
+
+GitHub Actions: https://github.com/ptmbarepjayatrans-sketch/mbarep-finance-monitor-pro/actions
+
+### Device validation still required
+
+CI compilation does not replace physical testing. Verify voice pronunciation and perceived quality, RAM/thermal/battery usage, queue behavior during notification bursts, alarm-volume behavior, notification-listener recovery, and background operation on the target OPPO A53 / Android 10 before production use. Android may stop listener operation after Force Stop or if notification access is revoked.

@@ -14,7 +14,7 @@ class VoiceStudioActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs.edit().putString("voice_provider", "local_nina").apply()
+        // Keep the saved profile unchanged when this screen is opened.
         val pad = (18 * resources.displayMetrics.density).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -67,11 +67,18 @@ class VoiceStudioActivity : Activity() {
         root.addView(Button(this).apply {
             text = "▶ DENGARKAN SUARA PEREMPUAN"
             setOnClickListener {
-                prefs.edit().putInt("voice_speed", speed.progress).putString("voice_provider", "local_nina").apply()
-                status.text = "Menyiapkan Nina dari model yang sudah tertanam di APK. Pemrosesan dilakukan langsung di perangkat."
+                prefs.edit().putInt("voice_speed", speed.progress).putString("voice_provider", "local_nina").commit()
+                status.text = "Tes masuk antrean. Menyiapkan mesin suara lokal; layar ini boleh ditinggalkan."
                 VoiceAnnouncementManager.enqueue(
                     this@VoiceStudioActivity, "",
-                    "Halo, selamat datang. Dana masuk dari Andi sebesar satu juta dua ratus lima puluh ribu rupiah."
+                    "Halo, selamat datang. Dana masuk dari Andi sebesar satu juta dua ratus lima puluh ribu rupiah.",
+                    onFinished = {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                status.text = "Pemrosesan tes selesai. Jika suara tidak terdengar, mesin TTS atau memori perangkat perlu diperiksa."
+                            }
+                        }
+                    }
                 )
             }
         })

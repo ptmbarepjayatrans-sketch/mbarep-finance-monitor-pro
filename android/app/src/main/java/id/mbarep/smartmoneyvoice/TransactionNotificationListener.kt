@@ -206,8 +206,28 @@ class TransactionNotificationListener : NotificationListenerService() {
             "ShopeePay" to listOf("shopeepay", "shopee pay"),
             "LinkAja" to listOf("linkaja", "link aja")
         )
-        val source = (text + " " + packageName).lowercase()
-        known.firstOrNull { (_, aliases) -> aliases.any { source.contains(it) } }?.let { return it.first }
+        val packageSource = packageName.lowercase()
+        // Prefer the originating app package. Never infer DANA merely because a bank says "dana masuk".
+        known.firstOrNull { (_, aliases) ->
+            aliases.any { alias ->
+                Regex("(^|[^a-z0-9])" + Regex.escape(alias.lowercase()) + "([^a-z0-9]|$)").containsMatchIn(packageSource)
+            }
+        }?.let { return it.first }
+
+        val message = text.lowercase()
+        val explicitBrandPatterns = mapOf(
+            "DANA" to listOf(Regex("\\bvia\\s+dana\\b"), Regex("\\bdana\\s+(?:app|wallet|dompet)\\b")),
+            "OVO" to listOf(Regex("\\bvia\\s+ovo\\b"), Regex("\\bovo\\s+(?:cash|wallet)\\b")),
+            "GoPay" to listOf(Regex("\\bvia\\s+gopay\\b"), Regex("\\bgopay\\s+(?:wallet|saldo)\\b"))
+        )
+        explicitBrandPatterns.forEach { (brand, patterns) ->
+            if (patterns.any { it.containsMatchIn(message) }) return brand
+        }
+        known.firstOrNull { (brand, aliases) ->
+            brand !in setOf("DANA", "OVO", "GoPay") && aliases.any { alias ->
+                Regex("(^|[^a-z0-9])" + Regex.escape(alias.lowercase()) + "([^a-z0-9]|$)").containsMatchIn(message)
+            }
+        }?.let { return it.first }
         val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString() } catch (_: Exception) { "" }
         return label.takeIf { it.isNotBlank() } ?: "aplikasi keuangan"
     }

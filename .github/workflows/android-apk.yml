@@ -6,7 +6,7 @@ on:
       - "android/**"
       - ".github/workflows/android-apk.yml"
 concurrency:
-  group: smart-money-voice-android-build-v5
+  group: smart-money-voice-android-build-v6
   cancel-in-progress: true
 permissions:
   contents: read
@@ -58,7 +58,7 @@ jobs:
         run: sdkmanager --list_installed
       - name: Build premium debug APK with embedded voice
         working-directory: android
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
       - name: Verify APK and bundled neural model
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
@@ -68,9 +68,10 @@ jobs:
           unzip -l "$APK" | grep -q "lib/arm64-v8a/libsherpa-onnx-jni.so"
           unzip -l "$APK" | grep -q "lib/armeabi-v7a/libsherpa-onnx-jni.so"
           echo "APK size: $(stat -c%s "$APK") bytes"
+          sha256sum "$APK"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: smart-money-voice-premium-v2.1.2-apk
+          name: smart-money-voice-premium-v2.1.3-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

@@ -158,7 +158,7 @@ object VoiceAnnouncementManager {
                 }
                 if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("announce_chime", true)) {
                     // Play the signature first, then speak. This prevents the two sounds overlapping.
-                    premiumChime { startPlayback() }
+                    premiumChime(context) { startPlayback() }
                 } else {
                     startPlayback()
                 }
@@ -183,53 +183,40 @@ object VoiceAnnouncementManager {
         }
     }
 
-    private fun premiumChime(done: () -> Unit) {
+    private fun premiumChime(context: Context, done: () -> Unit) {
         Thread({
+            var player: MediaPlayer? = null
             try {
-                // A short four-note musical signature, not a single sine-wave beep.
-                // The overlapping bell partials create a warm, glassy "cring" sound.
-                val rate = 44100
-                val duration = 1.18
-                val count = (rate * duration).toInt()
-                val notes = listOf(
-                    Triple(1046.50, 0.00, 0.62), // C6
-                    Triple(1318.51, 0.17, 0.66), // E6
-                    Triple(1567.98, 0.34, 0.70), // G6
-                    Triple(2093.00, 0.52, 0.62)  // C7
-                )
-                val samples = ShortArray(count)
-                for (i in 0 until count) {
-                    val t = i.toDouble() / rate
-                    var mix = 0.0
-                    for ((frequency, startAt, noteLength) in notes) {
-                        val local = t - startAt
-                        if (local < 0.0 || local >= noteLength) continue
-                        val attack = (local / 0.009).coerceIn(0.0, 1.0)
-                        val decay = kotlin.math.exp(-4.2 * local / noteLength)
-                        val envelope = attack * decay
-                        val fundamental = sin(2.0 * PI * frequency * local)
-                        val second = 0.32 * sin(2.0 * PI * frequency * 2.01 * local)
-                        val third = 0.11 * sin(2.0 * PI * frequency * 3.98 * local)
-                        mix += (fundamental + second + third) * envelope
+                // Real recorded glass-bell strike (CC0), bundled offline in the APK.
+                val sample = File(context.cacheDir, "mitra-abadi-glass-bell.wav")
+                if (!sample.exists() || sample.length() < 50_000L) {
+                    context.assets.open("sounds/glass-bell.wav").use { input ->
+                        sample.outputStream().use { output -> input.copyTo(output) }
                     }
-                    val shaped = (mix * 4200.0).toInt().coerceIn(-32768, 32767)
-                    samples[i] = shaped.toShort()
                 }
-                @Suppress("DEPRECATION")
-                val track = AudioTrack(
-                    AudioManager.STREAM_ALARM, rate,
-                    AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                    samples.size * 2, AudioTrack.MODE_STATIC
-                )
-                track.write(samples, 0, samples.size)
-                track.play()
-                Thread.sleep(1250)
-                try { track.stop() } catch (_: Exception) {}
-                track.release()
+                val completed = CountDownLatch(1)
+                player = MediaPlayer().apply {
+                    setAudioAttributes(AudioAttributes.Builder()
+                        .setLegacyStreamType(AudioManager.STREAM_ALARM).build())
+                    setDataSource(sample.absolutePath)
+                    setOnCompletionListener { completed.countDown() }
+                    setOnErrorListener { _, what, extra ->
+                        Log.w("SmartMoneyVoice", "Bell sample playback error $what/$extra")
+                        completed.countDown()
+                        true
+                    }
+                    prepare()
+                    start()
+                }
+                if (!completed.await(5, TimeUnit.SECONDS)) {
+                    Log.w("SmartMoneyVoice", "Bell sample playback timed out")
+                }
             } catch (e: Exception) {
-                Log.w("SmartMoneyVoice", "Musical alarm signature unavailable", e)
+                Log.w("SmartMoneyVoice", "Recorded bell sample unavailable", e)
+            } finally {
+                try { player?.release() } catch (_: Exception) {}
+                main.post(done)
             }
-            main.post(done)
-        }, "SmartMoneyVoice-MusicalSignature").start()
+        }, "SmartMoneyVoice-RecordedBell").start()
     }
 }

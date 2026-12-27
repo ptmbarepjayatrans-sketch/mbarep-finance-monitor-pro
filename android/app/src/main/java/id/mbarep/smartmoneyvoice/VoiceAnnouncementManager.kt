@@ -168,7 +168,7 @@ object VoiceAnnouncementManager {
             val audioFile = readyFile
             main.post {
                 if (job.generation == stopGeneration) {
-                    play(audioFile, job.context) { ready.countDown() }
+                    play(audioFile, job.context, job.generation) { ready.countDown() }
                 } else {
                     audioFile.delete()
                     ready.countDown()
@@ -190,7 +190,7 @@ object VoiceAnnouncementManager {
         }
     }
 
-    private fun play(file: File, context: Context, finished: () -> Unit) {
+    private fun play(file: File, context: Context, generation: Long, finished: () -> Unit) {
         val completed = AtomicBoolean(false)
         var player: MediaPlayer? = null
         val watchdog = Runnable {
@@ -225,13 +225,13 @@ object VoiceAnnouncementManager {
             mp.setDataSource(file.absolutePath)
             mp.setOnPreparedListener {
                 val startPlayback = {
-                    if (!completed.get()) try { it.start() } catch (e: Exception) {
+                    if (!completed.get() && generation == stopGeneration) try { it.start() } catch (e: Exception) {
                         Log.w("SmartMoneyVoice", "Unable to start announcement", e)
                         finishOnce()
                     }
                 }
                 if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("announce_chime", true)) {
-                    premiumChime(context) { startPlayback() }
+                    premiumChime(context, generation) { startPlayback() }
                 } else startPlayback()
             }
             mp.setOnCompletionListener { finishOnce() }
@@ -247,11 +247,12 @@ object VoiceAnnouncementManager {
         }
     }
 
-    private fun premiumChime(context: Context, done: () -> Unit) {
+    private fun premiumChime(context: Context, generation: Long, done: () -> Unit) {
         Thread({
             var track: AudioTrack? = null
             var player: MediaPlayer? = null
             try {
+                if (generation != stopGeneration) return@Thread
                 // A short, original six-note startup jingle is synthesized locally.
                 // No copyrighted song, network request, or large audio model is required.
                 val sampleRate = 22050
@@ -291,11 +292,13 @@ object VoiceAnnouncementManager {
                     track?.play()
                     Thread.sleep((pcm.size * 1000L / sampleRate) + 120L)
                 }
+                if (generation != stopGeneration) return@Thread
                 try { track?.stop() } catch (_: Exception) {}
                 try { track?.release() } catch (_: Exception) {}
                 if (activeIntroTrack === track) activeIntroTrack = null
                 track = null
 
+                if (generation != stopGeneration) return@Thread
                 // Follow the musical intro with the bundled glass-bell signature.
                 val sample = File(context.cacheDir, "mitra-abadi-chime.wav")
                 if (!sample.exists() || sample.length() < 50_000L) {
@@ -321,6 +324,7 @@ object VoiceAnnouncementManager {
                 if (!completed.await(5, TimeUnit.SECONDS)) {
                     Log.w("SmartMoneyVoice", "Bell sample playback timed out")
                 }
+                if (generation != stopGeneration) return@Thread
             } catch (e: Exception) {
                 Log.w("SmartMoneyVoice", "Intro jingle or bell unavailable", e)
             } finally {

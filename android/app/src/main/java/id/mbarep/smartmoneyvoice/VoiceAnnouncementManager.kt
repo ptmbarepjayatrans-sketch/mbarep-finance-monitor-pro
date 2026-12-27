@@ -51,7 +51,9 @@ object VoiceAnnouncementManager {
     }
 
     fun enqueue(context: Context, endpoint: String, text: String, transaction: Boolean = false, onFinished: (() -> Unit)? = null) {
-        if (!endpoint.startsWith("https://") || text.isBlank()) return
+        val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val localVoice = prefs.getString("voice_provider", "local_nina") == "local_nina"
+        if ((!localVoice && !endpoint.startsWith("https://")) || text.isBlank()) return
         val job = Job(context.applicationContext, endpoint, text.take(600), onFinished)
         if (transaction) transactions.offer(job) else general.offer(job)
         startWorker()
@@ -62,7 +64,12 @@ object VoiceAnnouncementManager {
         var file: File? = null
         var completionSent = false
         try {
-            connection = (URL(job.endpoint).openConnection() as HttpURLConnection).apply {
+            val prefs = job.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            val localVoice = prefs.getString("voice_provider", "local_nina") == "local_nina"
+            if (localVoice) {
+                file = LocalFemaleTts.synthesize(job.context, job.text)
+            } else {
+                connection = (URL(job.endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 12000
                 readTimeout = 30000
@@ -70,7 +77,6 @@ object VoiceAnnouncementManager {
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "audio/mpeg")
             }
-            val prefs = job.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             val voiceSettings = JSONObject()
                 .put("speed", 0.7 + prefs.getInt("voice_speed", 24) / 100.0)
                 .put("pitch", prefs.getInt("voice_pitch", 6) - 5)
@@ -105,6 +111,8 @@ object VoiceAnnouncementManager {
             if (out.size() == 0) return
             file = File(job.context.cacheDir, "voice-${System.currentTimeMillis()}-${out.size()}.mp3")
             file.writeBytes(out.toByteArray())
+            }
+            if (file == null || !file!!.exists() || file!!.length() == 0L) return
             if (!completionSent) try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }
             completionSent = true
             val ready = CountDownLatch(1)

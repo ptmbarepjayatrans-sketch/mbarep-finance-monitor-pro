@@ -270,6 +270,8 @@ object VoiceAnnouncementManager {
             } finally {
                 if (activeChime === player) activeChime = null
                 try { player?.release() } catch (_: Exception) {}
+                // The bundled chime is copied only for playback; remove its cache copy afterwards.
+                try { File(context.cacheDir, "mitra-abadi-chime.wav").delete() } catch (_: Exception) {}
                 main.post(done)
             }
         }, "SmartMoneyVoice-RecordedBell").start()

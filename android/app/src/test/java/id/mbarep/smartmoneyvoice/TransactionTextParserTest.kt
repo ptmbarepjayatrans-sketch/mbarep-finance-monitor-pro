@@ -58,8 +58,8 @@ class TransactionTextParserTest {
             TransactionTextParser.direction("Dana masuk lalu pembayaran"))
     }
 
-    @Test fun simultaneousDirectionCuesRemainUnknown() {
-        assertEquals(TransactionTextParser.Direction.UNKNOWN,
+    @Test fun earliestDirectionCueWinsWhenBothDirectionsAreMentioned() {
+        assertEquals(TransactionTextParser.Direction.INCOMING,
             TransactionTextParser.direction("dana masuk dan dana keluar"))
     }
 

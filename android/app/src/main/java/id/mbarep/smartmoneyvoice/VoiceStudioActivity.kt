@@ -76,6 +76,13 @@ class VoiceStudioActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
+            text = "ATUR VOLUME ALARM"
+            setOnClickListener {
+                try { startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
+                catch (_: Exception) { Toast.makeText(this@VoiceStudioActivity, "Buka pengaturan Suara lalu atur volume Alarm.", Toast.LENGTH_LONG).show() }
+            }
+        })
+        root.addView(Button(this).apply {
             text = "KEMBALI"; setOnClickListener { finish() }
         })
 setContentView(ScrollView(this).apply { addView(root) })

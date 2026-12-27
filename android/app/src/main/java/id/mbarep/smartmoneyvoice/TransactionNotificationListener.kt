@@ -52,8 +52,8 @@ class TransactionNotificationListener : NotificationListenerService() {
         val title = extras.getCharSequence("android.title")?.toString().orEmpty()
         val body = (extras.getCharSequence("android.bigText")?.toString()?.takeIf { it.isNotBlank() }
             ?: extras.getCharSequence("android.text")?.toString().orEmpty())
-        val sourcePackage = sourcePackage
-        val notificationKey = notificationKey
+        val sourcePackage = sbn.packageName
+        val notificationKey = sbn.key
         try {
             executor.execute { processNotification(sourcePackage, notificationKey, title, body) }
         } catch (e: java.util.concurrent.RejectedExecutionException) {

@@ -28,15 +28,23 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 class TransactionNotificationListener : NotificationListenerService() {
-    private val executor = ThreadPoolExecutor(
-        1, 1, 0L, TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(128),
-        ThreadPoolExecutor.AbortPolicy()
-    )
+    @Volatile private var executor: ThreadPoolExecutor? = null
+
+    @Synchronized
+    private fun ensureExecutor(): ThreadPoolExecutor {
+        val current = executor
+        if (current != null && !current.isShutdown && !current.isTerminated) return current
+        return ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(64),
+            ThreadPoolExecutor.DiscardOldestPolicy()
+        ).also { executor = it }
+    }
     private val recent = LinkedHashMap<String, Long>()
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        ensureExecutor()
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("listener_connected", true).apply()
         Log.i("SmartMoneyVoice", "Notification listener connected")
         // Remove legacy stacked alerts from earlier app versions; all future alerts share one ID.
@@ -70,7 +78,7 @@ class TransactionNotificationListener : NotificationListenerService() {
         val sourcePackage = sbn.packageName
         val notificationKey = sbn.key
         try {
-            executor.execute { processNotification(sourcePackage, notificationKey, title, body) }
+            ensureExecutor().execute { processNotification(sourcePackage, notificationKey, title, body) }
         } catch (e: java.util.concurrent.RejectedExecutionException) {
             Log.w("SmartMoneyVoice", "Notification ignored because listener is shutting down", e)
         }
@@ -252,7 +260,10 @@ class TransactionNotificationListener : NotificationListenerService() {
 
     override fun onDestroy() {
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("listener_connected", false).apply()
-        executor.shutdownNow()
+        synchronized(this) {
+            executor?.shutdownNow()
+            executor = null
+        }
         super.onDestroy()
     }
 }

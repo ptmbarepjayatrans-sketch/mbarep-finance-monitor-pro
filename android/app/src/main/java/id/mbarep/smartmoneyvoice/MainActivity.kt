@@ -111,6 +111,23 @@ class MainActivity : Activity() {
             }
         })
         root.addView(TextView(this).apply {
+            text = "AGAR TIDAK ADA SUARA BERTABRAKAN"
+            textSize = 16f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFFE8B94F.toInt())
+            setPadding(0, pad, 0, 4)
+        })
+        root.addView(TextView(this).apply {
+            text = "Atur suara notifikasi bank/e-wallet pilihan menjadi Senyap atau nonaktifkan Suara di pengaturan Android. Notifikasi visual tetap dapat muncul. Android tidak mengizinkan aplikasi ini mematikan suara aplikasi lain secara otomatis."
+            textSize = 12f
+            setTextColor(0xFFB8C5D9.toInt())
+            setPadding(0, 0, 0, pad / 2)
+        })
+        root.addView(Button(this).apply {
+            text = "ATUR SUARA NOTIFIKASI BANK / E-WALLET"
+            setOnClickListener { openSelectedAppNotificationSettings() }
+        })
+        root.addView(TextView(this).apply {
             text = "SUARA PEREMPUAN LOKAL • GRATIS"
             textSize = 18f
             setTextColor(0xFFF3F6FC.toInt())
@@ -246,6 +263,40 @@ class MainActivity : Activity() {
             container.addView(check)
         }
         if (apps.isEmpty()) container.addView(TextView(this).apply { text = "Daftar aplikasi tidak tersedia pada perangkat ini." })
+    }
+
+
+    private fun openSelectedAppNotificationSettings() {
+        val selected = appChecks.filterValues { it.isChecked }.keys.toList()
+        if (selected.isEmpty()) {
+            Toast.makeText(this, "Pilih aplikasi bank/e-wallet terlebih dahulu.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = selected.map { pkg ->
+            try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            } catch (_: Exception) { pkg }
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Pilih aplikasi yang ingin disenyapkan")
+            .setItems(labels) { _, which ->
+                val pkg = selected[which]
+                val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+                    .putExtra("app_package", pkg)
+                try {
+                    startActivity(settingsIntent)
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:$pkg")))
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Pengaturan aplikasi tidak dapat dibuka.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .setNegativeButton("TUTUP", null)
+            .show()
     }
 
     private fun updateStatus(view: TextView) {

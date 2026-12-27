@@ -183,7 +183,7 @@ class MainActivity : Activity() {
                     prefs.edit().putString("voice_provider", "local_nina").commit()
                     VoiceAnnouncementManager.enqueue(
                         this@MainActivity, "",
-                        "Halo, ini suara perempuan lokal Mitra Abadi. Dana masuk sebesar satu juta dua ratus lima puluh ribu rupiah."
+                        "Halo, ini suara lokal Mitra Abadi. Dana masuk sebesar satu juta dua ratus lima puluh ribu rupiah."
                     )
                     Toast.makeText(this@MainActivity, "Tes suara diproses langsung di perangkat menggunakan mesin suara Android di perangkat.", Toast.LENGTH_LONG).show()
                 }
@@ -303,7 +303,7 @@ class MainActivity : Activity() {
         val listenerConnected = prefs.getBoolean("listener_connected", false)
         val notificationPermission = android.os.Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nIzin notifikasi aplikasi: ${if (notificationPermission) "AKTIF" else "BELUM AKTIF"}\nLayanan pemantau: ${if (listenerConnected) "TERHUBUNG" else "BELUM TERHUBUNG"}\nAplikasi dipantau: $selected\nLayanan suara: ${if (voice) "Nina lokal gratis" else "belum dikonfigurasi"}\nPembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
+        view.text = "Akses notifikasi: ${if (active) "AKTIF" else "BELUM AKTIF"}\nIzin notifikasi aplikasi: ${if (notificationPermission) "AKTIF" else "BELUM AKTIF"}\nLayanan pemantau: ${if (listenerConnected) "TERHUBUNG" else "BELUM TERHUBUNG"}\nAplikasi dipantau: $selected\nLayanan suara: ${if (voice) "TTS Android lokal" else "belum dikonfigurasi"}\nPembacaan: ${if (enabledVoice) "AKTIF" else "DIJEDA"}"
     }
 
     private fun testVoice(endpoint: String) {

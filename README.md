@@ -55,7 +55,7 @@ npm run dev
 - Direktur: Kiki Dafit Pratama
 - Bidang: Travel, Carter, Rental Mobil, Pariwisata
 - Platform: MBAREP FINANCE MONITOR PRO
-- Versi aplikasi Android: 2.1.4
+- Versi aplikasi Android: 3.7
 
 **Built with ❤️ for Enterprise Financial Management**
 ## Android APK and release signing

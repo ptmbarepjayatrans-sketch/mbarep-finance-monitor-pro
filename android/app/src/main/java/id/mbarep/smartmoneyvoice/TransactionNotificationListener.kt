@@ -104,6 +104,9 @@ class TransactionNotificationListener : NotificationListenerService() {
             if (prefs.getBoolean("announce_bank", true)) add(bankShort + ".")
             add(if (incoming) "Dana masuk." else if (outgoing) "Dana keluar." else "Transaksi.")
             if (incoming && !sender.isNullOrBlank()) add("Dari $sender.")
+            if (prefs.getBoolean("announce_details", true)) {
+                extractDetails(rawText)?.let { add("Keterangan $it.") }
+            }
             if (!amountWords.isNullOrBlank()) add("Rp $amountWords.")
         }.joinToString(" ").take(220)
 
@@ -200,6 +203,18 @@ class TransactionNotificationListener : NotificationListenerService() {
             if (!value.isNullOrBlank() && value.length <= 40) return value
         }
         return null
+    }
+
+    private fun extractDetails(text: String): String? {
+        val match = Regex("(?i)(?:keterangan|berita|catatan|deskripsi)\\s*[:：-]?\\s*([^\\n.;]{3,60})").find(text)
+            ?: return null
+        val value = match.groupValues.getOrNull(1)?.trim()?.replace(Regex("\\s+"), " ")
+            ?.trim(',', ':', '-', ' ')
+            ?: return null
+        if (value.length !in 3..60) return null
+        if (Regex("\\d{6,}").containsMatchIn(value)) return null
+        if (Regex("(?i)\\b(otp|pin|password|kata sandi|kode|rekening|account)\\b").containsMatchIn(value)) return null
+        return value
     }
 
     private fun extractAmount(text: String): String? {

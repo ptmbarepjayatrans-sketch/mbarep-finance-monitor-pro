@@ -2,6 +2,8 @@ package id.mbarep.smartmoneyvoice
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.view.Gravity
 import android.widget.*
 
@@ -29,7 +31,7 @@ class VoiceStudioActivity : Activity() {
             setPadding(0, 8, 0, pad)
         })
         status = TextView(this).apply {
-            text = "Model suara belum diunduh. Tekan tombol tes untuk mengunduh model sekitar 60 MB satu kali."
+            text = "Model Nina sudah tertanam di APK. Tidak perlu mengunduh model tambahan."
             textSize = 13f; setTextColor(0xFFE8B94F.toInt()); setPadding(pad, pad, pad, pad)
             setBackgroundResource(R.drawable.mitra_abadi_panel)
         }
@@ -39,7 +41,7 @@ class VoiceStudioActivity : Activity() {
             setTextColor(0xFFE8B94F.toInt()); setPadding(0, 18, 0, 7)
         })
         root.addView(TextView(this).apply {
-            text = "Nina v3 — model neural Bahasa Indonesia. Pemrosesan dilakukan di perangkat setelah unduhan pertama. Ini suara sintetis AI, bukan rekaman manusia asli."
+            text = "Nina v3 — model neural Bahasa Indonesia yang tertanam di APK. Pemrosesan sepenuhnya di perangkat, gratis dan dapat offline. Ini suara sintetis AI, bukan rekaman manusia asli."
             textSize = 12f; setTextColor(0xFFB8C5D9.toInt())
         })
         root.addView(TextView(this).apply {
@@ -66,7 +68,7 @@ class VoiceStudioActivity : Activity() {
             text = "▶ DENGARKAN SUARA PEREMPUAN"
             setOnClickListener {
                 prefs.edit().putInt("voice_speed", speed.progress).putString("voice_provider", "local_nina").apply()
-                status.text = "Menyiapkan Nina. Pada penggunaan pertama, model sekitar 60 MB sedang diunduh; berikutnya dapat digunakan offline."
+                status.text = "Menyiapkan Nina dari model yang sudah tertanam di APK. Pemrosesan dilakukan langsung di perangkat."
                 VoiceAnnouncementManager.enqueue(
                     this@VoiceStudioActivity, "",
                     "Halo, selamat datang. Dana masuk dari Andi sebesar satu juta dua ratus lima puluh ribu rupiah."
@@ -76,6 +78,22 @@ class VoiceStudioActivity : Activity() {
         root.addView(Button(this).apply {
             text = "KEMBALI"; setOnClickListener { finish() }
         })
-        setContentView(ScrollView(this).apply { addView(root) })
+setContentView(ScrollView(this).apply { addView(root) })
+        for (index in 0 until root.childCount) {
+            val child = root.getChildAt(index)
+            child.alpha = 0f
+            child.translationY = 18f * resources.displayMetrics.density
+            child.animate().alpha(1f).translationY(0f)
+                .setStartDelay((index * 55L).coerceAtMost(550L))
+                .setDuration(480L).setInterpolator(DecelerateInterpolator(1.6f)).start()
+            if (child is Button) child.setOnTouchListener { view, event ->
+                when (event.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90L).start()
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                        view.animate().scaleX(1f).scaleY(1f).setDuration(150L).start()
+                }
+                false
+            }
+        }
     }
 }

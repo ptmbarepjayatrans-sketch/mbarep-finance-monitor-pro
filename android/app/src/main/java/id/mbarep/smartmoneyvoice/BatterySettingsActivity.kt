@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
+import android.view.animation.DecelerateInterpolator
 import android.widget.*
 import java.util.Calendar
 
@@ -76,11 +77,27 @@ class BatterySettingsActivity : Activity() {
         toggle("suppress_promotions", "Abaikan notifikasi promosi", "Utamakan notifikasi transaksi; abaikan promo dan pesan pemasaran")
         toggle("show_single_notification", "Tampilkan satu notifikasi ringkas", "Gunakan satu kartu notifikasi Mitra Abadi untuk peringatan terbaru")
         root.addView(TextView(this).apply {
-            text = "Catatan privasi: PIN, OTP, kata sandi, dan kode verifikasi tetap disaring. Pengumuman transaksi membutuhkan internet dan persetujuan suara online. Aplikasi tidak menyimpan riwayat transaksi di server. Fitur pengumuman baterai telah dihapus."
+            text = "Catatan privasi: PIN, OTP, kata sandi, dan kode verifikasi tetap disaring. Suara Nina sudah tertanam di APK dan diproses lokal tanpa API berbayar. Aplikasi tidak menyimpan riwayat transaksi di server. Fitur pengumuman baterai telah dihapus."
             textSize = 12f; setTextColor(muted); setPadding(0, pad, 0, pad)
         })
         root.addView(Button(this).apply { text = "KEMBALI KE BERANDA"; setOnClickListener { finish() } })
         setContentView(ScrollView(this).apply { addView(root) })
+        for (index in 0 until root.childCount) {
+            val child = root.getChildAt(index)
+            child.alpha = 0f
+            child.translationY = 16f * resources.displayMetrics.density
+            child.animate().alpha(1f).translationY(0f)
+                .setStartDelay((index * 42L).coerceAtMost(600L))
+                .setDuration(460L).setInterpolator(DecelerateInterpolator(1.6f)).start()
+            if (child is Button) child.setOnTouchListener { view, event ->
+                when (event.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90L).start()
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                        view.animate().scaleX(1f).scaleY(1f).setDuration(150L).start()
+                }
+                false
+            }
+        }
     }
 
     private fun section(title: String) {

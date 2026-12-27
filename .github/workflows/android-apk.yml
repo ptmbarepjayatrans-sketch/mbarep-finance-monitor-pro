@@ -6,8 +6,8 @@ on:
       - "android/**"
       - ".github/workflows/android-apk.yml"
 concurrency:
-  group: smart-money-voice-android-build-v3
-  cancel-in-progress: true
+  group: smart-money-voice-android-build-v4
+  cancel-in-progress: false
 permissions:
   contents: read
   actions: read

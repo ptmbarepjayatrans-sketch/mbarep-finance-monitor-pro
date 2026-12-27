@@ -37,9 +37,9 @@ object VoiceAnnouncementManager {
         Thread({
             while (true) {
                 try {
-                    val job = transactions.poll() ?: general.poll()
-                    if (job == null) { Thread.sleep(100); continue }
-                    process(job)
+                    // Block instead of polling: a transaction is picked up immediately when queued.
+                    val job = transactions.poll(250, TimeUnit.MILLISECONDS) ?: general.poll()
+                    if (job != null) process(job)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return@Thread
@@ -170,7 +170,8 @@ object VoiceAnnouncementManager {
         Thread({
             try {
                 val rate = 44100
-                val duration = 0.68
+                // Very short premium cue; do not hold the spoken announcement behind a long chime.
+                val duration = 0.18
                 val count = (rate * duration).toInt()
                 val samples = ShortArray(count)
                 for (i in 0 until count) {
@@ -187,7 +188,7 @@ object VoiceAnnouncementManager {
                     samples.size * 2, AudioTrack.MODE_STATIC)
                 track.write(samples, 0, samples.size)
                 track.play()
-                Thread.sleep(720)
+                Thread.sleep(200)
                 track.stop()
                 track.release()
             } catch (e: Exception) {

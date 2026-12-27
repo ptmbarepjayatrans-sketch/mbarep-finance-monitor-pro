@@ -32,8 +32,6 @@ class TransactionNotificationListener : NotificationListenerService() {
     private var activePlayer: android.media.MediaPlayer? = null
     private var activeFile: File? = null
     private var isPlaying = false
-    private val batteryReceiver = BatteryAlertReceiver()
-    private var batteryReceiverRegistered = false
     @Volatile private var destroyed = false
 
     override fun onListenerConnected() {
@@ -42,12 +40,6 @@ class TransactionNotificationListener : NotificationListenerService() {
         Log.i("SmartMoneyVoice", "Notification listener connected")
         // Remove legacy stacked alerts from earlier app versions; all future alerts share one ID.
         try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancelAll() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to clear old app notifications", e) }
-        try {
-            registerReceiver(batteryReceiver, android.content.IntentFilter().apply {
-                addAction(android.content.Intent.ACTION_BATTERY_CHANGED)
-            })
-            batteryReceiverRegistered = true
-        } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to register battery monitor", e) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -355,7 +347,6 @@ class TransactionNotificationListener : NotificationListenerService() {
 
     override fun onDestroy() {
         destroyed = true
-        if (batteryReceiverRegistered) { try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}; batteryReceiverRegistered = false }
         executor.shutdownNow()
         mainHandler.post {
             try { activePlayer?.release() } catch (_: Exception) {}

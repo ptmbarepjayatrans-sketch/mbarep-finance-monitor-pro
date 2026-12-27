@@ -3,7 +3,6 @@ package id.mbarep.smartmoneyvoice
 import android.app.Activity
 import android.os.Bundle
 import android.view.View
-import android.view.animation.DecelerateInterpolator
 import android.view.Gravity
 import android.widget.*
 
@@ -26,12 +25,12 @@ class VoiceStudioActivity : Activity() {
             setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xFFE8B94F.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "NINA • SUARA PEREMPUAN INDONESIA • OFFLINE"
+            text = "SUARA BAHASA INDONESIA • MESIN ANDROID"
             textSize = 12f; gravity = Gravity.CENTER; setTextColor(0xFFDCE6F5.toInt())
             setPadding(0, 8, 0, pad)
         })
         status = TextView(this).apply {
-            text = "Model Nina sudah tertanam di APK. Tidak perlu mengunduh model tambahan."
+            text = "Menggunakan mesin Text-to-speech Android. APK lebih kecil; suara mengikuti data bahasa yang tersedia di HP."
             textSize = 13f; setTextColor(0xFFE8B94F.toInt()); setPadding(pad, pad, pad, pad)
             setBackgroundResource(R.drawable.mitra_abadi_panel)
         }
@@ -41,7 +40,7 @@ class VoiceStudioActivity : Activity() {
             setTextColor(0xFFE8B94F.toInt()); setPadding(0, 18, 0, 7)
         })
         root.addView(TextView(this).apply {
-            text = "Nina v3 — model neural Bahasa Indonesia yang tertanam di APK. Pemrosesan sepenuhnya di perangkat, gratis dan dapat offline. Ini suara sintetis AI, bukan rekaman manusia asli."
+            text = "Suara sintetis Bahasa Indonesia dari mesin TTS Android. Pemrosesan di perangkat; dukungan offline mengikuti paket bahasa yang terpasang."
             textSize = 12f; setTextColor(0xFFB8C5D9.toInt())
         })
         root.addView(TextView(this).apply {
@@ -68,14 +67,14 @@ class VoiceStudioActivity : Activity() {
             text = "▶ DENGARKAN SUARA PEREMPUAN"
             setOnClickListener {
                 prefs.edit().putInt("voice_speed", speed.progress).putString("voice_provider", "local_nina").commit()
-                status.text = "Tes masuk antrean. Menyiapkan mesin suara lokal; layar ini boleh ditinggalkan."
+                status.text = "Tes suara masuk antrean. Menyiapkan mesin suara Android."
                 VoiceAnnouncementManager.enqueue(
                     this@VoiceStudioActivity, "",
                     "Halo, selamat datang. Dana masuk dari Andi sebesar satu juta dua ratus lima puluh ribu rupiah.",
                     onFinished = {
                         runOnUiThread {
                             if (!isFinishing && !isDestroyed) {
-                                status.text = "Pemrosesan tes selesai. Jika suara tidak terdengar, mesin TTS atau memori perangkat perlu diperiksa."
+                                status.text = "Tes selesai. Jika tidak terdengar, periksa mesin Text-to-speech dan data Bahasa Indonesia di Pengaturan Android."
                             }
                         }
                     }
@@ -93,21 +92,6 @@ class VoiceStudioActivity : Activity() {
             text = "KEMBALI"; setOnClickListener { finish() }
         })
 setContentView(ScrollView(this).apply { addView(root) })
-        for (index in 0 until root.childCount) {
-            val child = root.getChildAt(index)
-            child.alpha = 0f
-            child.translationY = 18f * resources.displayMetrics.density
-            child.animate().alpha(1f).translationY(0f)
-                .setStartDelay((index * 55L).coerceAtMost(550L))
-                .setDuration(480L).setInterpolator(DecelerateInterpolator(1.6f)).start()
-            if (child is Button) child.setOnTouchListener { view, event ->
-                when (event.action) {
-                    android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90L).start()
-                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
-                        view.animate().scaleX(1f).scaleY(1f).setDuration(150L).start()
-                }
-                false
-            }
-        }
+
     }
 }

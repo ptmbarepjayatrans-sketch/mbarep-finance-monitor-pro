@@ -58,7 +58,7 @@ jobs:
         run: sdkmanager --list_installed
       - name: Build premium debug APK with embedded voice
         working-directory: android
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug
       - name: Verify APK and bundled neural model
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk

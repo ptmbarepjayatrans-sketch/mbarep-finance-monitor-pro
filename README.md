@@ -18,7 +18,7 @@ Memonitor seluruh transaksi masuk dari aplikasi perbankan, e-wallet, merchant, Q
 ## 📊 Stack Technology
 - **Backend**: Node.js + Express + Socket.IO + Prisma + PostgreSQL + Redis
 - **Frontend**: React 18 + TypeScript + Vite + Tailwind CSS
-- **Mobile**: PWA + Service Workers
+- **Mobile**: Android Kotlin + Notification Listener Service
 - **Android**: Kotlin + Notification Listener Service
 - **Real-time**: Socket.IO WebSocket
 - **Deployment**: Replit + Cloudflare Tunnel
@@ -55,6 +55,6 @@ npm run dev
 - Direktur: Kiki Dafit Pratama
 - Bidang: Travel, Carter, Rental Mobil, Pariwisata
 - Platform: MBAREP FINANCE MONITOR PRO
-- Versi: 1.0.0 Enterprise Edition
+- Versi aplikasi Android: 2.1.3
 
 **Built with ❤️ for Enterprise Financial Management**

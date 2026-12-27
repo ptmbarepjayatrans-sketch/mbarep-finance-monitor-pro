@@ -37,28 +37,40 @@ class TransactionNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         destroyed = false
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("listener_connected", true).apply()
         Log.i("SmartMoneyVoice", "Notification listener connected")
         // Remove legacy stacked alerts from earlier app versions; all future alerts share one ID.
         try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancelAll() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Unable to clear old app notifications", e) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        // Ignore grouped summaries and persistent service notifications; they are not transaction events.
+        // NotificationListener callbacks run on the main thread on Android N and newer.
+        // Copy only the text we need, then parse and synthesize off the system callback thread.
         if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+        val extras = sbn.notification.extras
+        val title = extras.getCharSequence("android.title")?.toString().orEmpty()
+        val body = (extras.getCharSequence("android.bigText")?.toString()?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence("android.text")?.toString().orEmpty())
+        val sourcePackage = sourcePackage
+        val notificationKey = notificationKey
+        try {
+            executor.execute { processNotification(sourcePackage, notificationKey, title, body) }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            Log.w("SmartMoneyVoice", "Notification ignored because listener is shutting down", e)
+        }
+    }
+
+    private fun processNotification(sourcePackage: String, notificationKey: String, title: String, body: String) {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val selected = prefs.getStringSet("selected_packages", emptySet()).orEmpty()
-        if (selected.isEmpty() || !selected.contains(sbn.packageName)) return
+        if (selected.isEmpty() || !selected.contains(sourcePackage)) return
         if (!prefs.getBoolean("voice_enabled", true)) return
         val localVoice = prefs.getString("voice_provider", "local_nina") == "local_nina"
         if (!localVoice && !prefs.getBoolean("online_voice_consent", false)) return
         val endpoint = prefs.getString("voice_endpoint", "").orEmpty()
         if (!localVoice && !endpoint.startsWith("https://")) return
 
-        val extras = sbn.notification.extras
-        val title = extras.getCharSequence("android.title")?.toString().orEmpty()
-        val body = (extras.getCharSequence("android.bigText")?.toString()?.takeIf { it.isNotBlank() }
-            ?: extras.getCharSequence("android.text")?.toString().orEmpty())
         val rawText = listOf(title, body).filter { it.isNotBlank() }.joinToString(". ")
         if (rawText.isBlank()) return
 
@@ -82,7 +94,7 @@ class TransactionNotificationListener : NotificationListenerService() {
         // Keep the original bank notification visible. Android does not grant this app
         // permission to silence another app safely; users can mute its channel in Settings.
 
-        val bank = detectBankName(rawText, sbn.packageName)
+        val bank = detectBankName(rawText, sourcePackage)
         val amount = TransactionTextParser.extractAmount(rawText)
         val sender = if (prefs.getBoolean("announce_sender", true)) TransactionTextParser.extractSender(rawText) else null
         val bankShort = when (bank) {
@@ -111,7 +123,7 @@ class TransactionNotificationListener : NotificationListenerService() {
         }.joinToString(" ").take(220)
 
         val normalized = rawText.lowercase().replace(Regex("\\s+"), " ").trim()
-        val key = "${sbn.packageName}:${sbn.key}:${normalized.hashCode()}"
+        val key = "${sourcePackage}:${notificationKey}:${normalized.hashCode()}"
         val now = System.currentTimeMillis()
         synchronized(recent) {
             val previous = recent[key]
@@ -318,8 +330,20 @@ class TransactionNotificationListener : NotificationListenerService() {
         playNextAudio()
     }
 
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("listener_connected", false).apply()
+        Log.w("SmartMoneyVoice", "Notification listener disconnected; requesting system rebind")
+        try {
+            requestRebind(android.content.ComponentName(this, TransactionNotificationListener::class.java))
+        } catch (e: Exception) {
+            Log.w("SmartMoneyVoice", "Notification listener rebind request failed", e)
+        }
+    }
+
     override fun onDestroy() {
         destroyed = true
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("listener_connected", false).apply()
         executor.shutdownNow()
         mainHandler.post {
             try { activePlayer?.release() } catch (_: Exception) {}

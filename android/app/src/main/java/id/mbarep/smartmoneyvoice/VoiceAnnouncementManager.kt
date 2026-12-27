@@ -112,11 +112,12 @@ object VoiceAnnouncementManager {
             file = File(job.context.cacheDir, "voice-${System.currentTimeMillis()}-${out.size()}.mp3")
             file.writeBytes(out.toByteArray())
             }
-            if (file == null || !file!!.exists() || file!!.length() == 0L) return
+            val readyFile = file ?: return
+            if (!readyFile.exists() || readyFile.length() == 0L) return
             if (!completionSent) try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }
             completionSent = true
             val ready = CountDownLatch(1)
-            val audioFile = file
+            val audioFile = readyFile
             main.post { play(audioFile, job.context) { ready.countDown() } }
             if (!ready.await(90, TimeUnit.SECONDS)) {
                 main.post { audioFile.delete() }

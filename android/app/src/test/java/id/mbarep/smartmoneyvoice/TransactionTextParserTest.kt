@@ -14,6 +14,14 @@ class TransactionTextParserTest {
         assertEquals(TransactionTextParser.Direction.OUTGOING, TransactionTextParser.direction("Pembayaran berhasil"))
     }
 
+    @Test fun walletTopUpIsIncoming() {
+        assertEquals(TransactionTextParser.Direction.INCOMING, TransactionTextParser.direction("Top up saldo berhasil"))
+    }
+
+    @Test fun unrelatedWordContainingMasukIsNotATransaction() {
+        org.junit.Assert.assertEquals(false, TransactionTextParser.isTransaction("Termasuk biaya administrasi"))
+    }
+
     @Test fun parsesIndonesianGroupedRupiah() {
         assertEquals("satu juta dua ratus lima puluh ribu", TransactionTextParser.extractAmount("Dana masuk Rp 1.250.000"))
     }

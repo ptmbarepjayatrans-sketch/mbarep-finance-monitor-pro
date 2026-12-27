@@ -240,8 +240,8 @@ object VoiceAnnouncementManager {
         Thread({
             var player: MediaPlayer? = null
             try {
-                // Real recorded glass-bell strike (CC0), bundled offline in the APK.
-                val sample = File(context.cacheDir, "mitra-abadi-glass-bell.wav")
+                // Original four-note resonant chime, bundled offline in the APK.
+                val sample = File(context.cacheDir, "mitra-abadi-chime.wav")
                 if (!sample.exists() || sample.length() < 50_000L) {
                     context.assets.open("sounds/glass-bell.wav").use { input ->
                         sample.outputStream().use { output -> input.copyTo(output) }

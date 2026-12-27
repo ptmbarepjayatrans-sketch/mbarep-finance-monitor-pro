@@ -42,9 +42,9 @@ class TransactionNotificationListener : NotificationListenerService() {
         if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
         val extras = sbn.notification.extras
-        val title = extras.getCharSequence("android.title")?.toString().orEmpty()
+        val title = extras.getCharSequence("android.title")?.toString().orEmpty().take(180)
         val body = (extras.getCharSequence("android.bigText")?.toString()?.takeIf { it.isNotBlank() }
-            ?: extras.getCharSequence("android.text")?.toString().orEmpty())
+            ?: extras.getCharSequence("android.text")?.toString().orEmpty()).take(1200)
         val sourcePackage = sbn.packageName
         val notificationKey = sbn.key
         try {

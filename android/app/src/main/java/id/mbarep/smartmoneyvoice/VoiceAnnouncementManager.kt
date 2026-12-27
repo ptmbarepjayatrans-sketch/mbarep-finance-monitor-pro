@@ -76,7 +76,7 @@ object VoiceAnnouncementManager {
                 .put("pitch", prefs.getInt("voice_pitch", 6) - 5)
             val requestBody = JSONObject()
                 .put("text", job.text)
-                .put("voiceId", prefs.getString("voice_id", ""))
+                .put("voice", prefs.getString("voice_id", ""))
                 .put("voiceSettings", voiceSettings)
             connection.outputStream.use {
                 it.write(requestBody.toString().toByteArray(Charsets.UTF_8))

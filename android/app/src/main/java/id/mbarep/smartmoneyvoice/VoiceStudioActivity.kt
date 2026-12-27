@@ -38,12 +38,12 @@ class VoiceStudioActivity : Activity() {
             setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xFFE8B94F.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "ELEVENLABS MULTILINGUAL NEURAL VOICE"; textSize = 12f
+            text = "INDONESIAN NEURAL VOICE • EDGE TTS"; textSize = 12f
             gravity = Gravity.CENTER; setTextColor(0xFFDCE6F5.toInt())
             setPadding(0, 5, 0, pad)
         })
         status = TextView(this).apply {
-            text = "Memuat katalog suara..."; textSize = 13f
+            text = "Memuat katalog suara neural..."; textSize = 13f
             setTextColor(0xFFE8B94F.toInt()); setPadding(pad, pad, pad, pad)
             setBackgroundResource(R.drawable.mitra_abadi_panel)
         }
@@ -52,7 +52,7 @@ class VoiceStudioActivity : Activity() {
         spinner = Spinner(this)
         root.addView(spinner)
         root.addView(TextView(this).apply {
-            text = "Pilih suara dari katalog akun ElevenLabs. Suara perempuan ditampilkan lebih dahulu jika tersedia."
+            text = "Pilih suara neural Indonesia yang tersedia. Suara perempuan ditampilkan lebih dahulu jika tersedia."
             textSize = 12f; setTextColor(0xFFB8C5D9.toInt())
         })
         heading("PENGATURAN KARAKTER SUARA")
@@ -74,7 +74,7 @@ class VoiceStudioActivity : Activity() {
                 else {
                     saveProfile()
                     VoiceAnnouncementManager.enqueue(this@VoiceStudioActivity, endpoint,
-                    "Cring. BCA. Dana masuk. Rp satu juta dua ratus lima puluh ribu.")
+                    "BCA. Dana masuk. Dari Andi. Rp satu juta dua ratus lima puluh ribu.")
                 }
             }
         })
@@ -83,7 +83,7 @@ class VoiceStudioActivity : Activity() {
             setOnClickListener { loadVoices() }
         })
         root.addView(TextView(this).apply {
-            text = "Suara neural Indonesia dapat terdengar alami. Atur kecepatan dan tinggi-rendah nada untuk menemukan karakter yang paling nyaman. Kualitas suara tetap bergantung pada model penyedia dan koneksi internet."
+            text = "PENTING: suara ini adalah TTS neural sintetis, bukan rekaman manusia asli. Pengaturan nada dan kecepatan hanya mengubah karakter suara; tidak dapat menghilangkan seluruh ciri TTS. Suara manusia yang benar-benar alami memerlukan rekaman suara manusia."
             textSize = 12f; setTextColor(0xFFB8C5D9.toInt()); setPadding(0, pad, 0, pad)
         })
         root.addView(Button(this).apply { text = "KEMBALI"; setOnClickListener { finish() } })
@@ -119,7 +119,7 @@ class VoiceStudioActivity : Activity() {
     }
 
     private fun loadVoices() {
-        status.text = "Menghubungkan katalog ElevenLabs..."
+        status.text = "Menghubungkan katalog suara neural..."
         Thread {
             var connection: HttpURLConnection? = null
             try {
@@ -146,7 +146,7 @@ class VoiceStudioActivity : Activity() {
                         spinner.setSelection(if (index >= 0) index else 0)
                         if (saved.isNullOrBlank()) saveProfile()
                     }
-                    status.text = "Katalog siap: " + voices.size + " suara."
+                    status.text = "Katalog neural siap: " + voices.size + " suara."
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Katalog gagal dimuat: " + (e.message ?: "periksa koneksi dan akun") }

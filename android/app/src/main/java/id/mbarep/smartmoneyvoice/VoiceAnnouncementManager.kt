@@ -8,6 +8,7 @@ import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -63,7 +64,11 @@ object VoiceAnnouncementManager {
         var connection: HttpURLConnection? = null
         var file: File? = null
         var completionSent = false
+        var wakeLock: PowerManager.WakeLock? = null
         try {
+            val power = job.context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MitraAbadi:TransactionVoice")
+            wakeLock.acquire(180_000L)
             val prefs = job.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             val localVoice = prefs.getString("voice_provider", "local_nina") == "local_nina"
             if (localVoice) {
@@ -129,6 +134,7 @@ object VoiceAnnouncementManager {
         } finally {
             connection?.disconnect()
             if (!completionSent) try { job.onFinished?.invoke() } catch (e: Exception) { Log.w("SmartMoneyVoice", "Queue completion callback failed", e) }
+            try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         }
     }
 
@@ -151,10 +157,11 @@ object VoiceAnnouncementManager {
                     }
                 }
                 if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("announce_chime", true)) {
-                    // Fire the short chime in parallel; never make speech wait for the chime to finish.
-                    premiumChime { }
+                    // Play the signature first, then speak. This prevents the two sounds overlapping.
+                    premiumChime { startPlayback() }
+                } else {
+                    startPlayback()
                 }
-                startPlayback()
             }
             player.setOnCompletionListener {
                 try { it.release() } catch (_: Exception) {}

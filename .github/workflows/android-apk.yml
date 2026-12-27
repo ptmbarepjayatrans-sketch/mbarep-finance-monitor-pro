@@ -56,11 +56,14 @@ jobs:
         run: sdkmanager --list_installed
       - name: Build premium debug APK with embedded voice
         working-directory: android
-        run: gradle --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest lintDebug lintRelease assembleDebug assembleRelease
       - name: Verify APK and bundled neural model
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
+          RELEASE_APK=android/app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$APK"
+          test -s "$RELEASE_APK"
+          echo "Unsigned release candidate size: $(stat -c%s "$RELEASE_APK") bytes"
           unzip -l "$APK" | grep -q "assets/voice/arbotts_v3_nina_fp32.onnx"
           unzip -l "$APK" | grep -q "assets/sounds/glass-bell.wav"
           unzip -l "$APK" | grep -q "lib/arm64-v8a/libsherpa-onnx-jni.so"
@@ -70,6 +73,8 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: smart-money-voice-premium-v2.1.4-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: smart-money-voice-v2.1.4-debug-and-unsigned-release
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 14

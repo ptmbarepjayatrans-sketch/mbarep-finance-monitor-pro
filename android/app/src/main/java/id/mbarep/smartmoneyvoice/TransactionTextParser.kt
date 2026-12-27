@@ -21,15 +21,16 @@ object TransactionTextParser {
         "dibayar", "penerimaan", "mutasi", "payment", "received"
     )
 
-    fun isTransaction(text: String): Boolean {
-        val lower = text.lowercase()
-        return transactionMarkers.any { lower.contains(it) }
-    }
+    private fun containsMarker(text: String, marker: String): Boolean =
+        Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(marker) + "(?![\\p{L}\\p{N}])")
+            .containsMatchIn(text)
+
+    fun isTransaction(text: String): Boolean =
+        transactionMarkers.any { containsMarker(text, it) }
 
     fun direction(text: String): Direction {
-        val lower = text.lowercase()
-        if (incomingMarkers.any { lower.contains(it) }) return Direction.INCOMING
-        if (outgoingMarkers.any { lower.contains(it) }) return Direction.OUTGOING
+        if (incomingMarkers.any { containsMarker(text, it) }) return Direction.INCOMING
+        if (outgoingMarkers.any { containsMarker(text, it) }) return Direction.OUTGOING
         return Direction.UNKNOWN
     }
 

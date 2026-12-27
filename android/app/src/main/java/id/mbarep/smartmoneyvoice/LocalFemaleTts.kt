@@ -23,7 +23,7 @@ object LocalFemaleTts {
     private const val MIN_MODEL_BYTES = 50_000_000L
 
     @Volatile private var engine: OfflineTts? = null
-    private var initialized = false
+    @Volatile private var initialized = false
 
     @Synchronized
     fun synthesize(context: Context, text: String): File {
@@ -57,13 +57,29 @@ object LocalFemaleTts {
 
         // Copy the bundled model once into private app storage for the native ONNX runtime.
         if (!model.exists() || model.length() < MIN_MODEL_BYTES) {
-            context.assets.open(MODEL_ASSET).use { input ->
-                model.outputStream().use { output -> input.copyTo(output) }
+            val temporary = File(dir, "model-copy.tmp")
+            try {
+                context.assets.open(MODEL_ASSET).use { input ->
+                    temporary.outputStream().use { output -> input.copyTo(output) }
+                }
+                check(temporary.length() >= MIN_MODEL_BYTES) { "Salinan model suara tidak lengkap" }
+                if (model.exists()) model.delete()
+                check(temporary.renameTo(model)) { "Gagal memasang model suara ke penyimpanan aplikasi" }
+            } finally {
+                temporary.delete()
             }
         }
         if (!config.exists() || config.length() < 1000L) {
-            context.assets.open(CONFIG_ASSET).use { input ->
-                config.outputStream().use { output -> input.copyTo(output) }
+            val temporary = File(dir, "config-copy.tmp")
+            try {
+                context.assets.open(CONFIG_ASSET).use { input ->
+                    temporary.outputStream().use { output -> input.copyTo(output) }
+                }
+                check(temporary.length() >= 1000L) { "Salinan konfigurasi suara tidak lengkap" }
+                if (config.exists()) config.delete()
+                check(temporary.renameTo(config)) { "Gagal memasang konfigurasi suara" }
+            } finally {
+                temporary.delete()
             }
         }
         check(model.length() >= MIN_MODEL_BYTES) { "Model suara dalam APK tidak lengkap" }
@@ -83,7 +99,7 @@ object LocalFemaleTts {
             noiseScaleW = 0.8f,
             lengthScale = 1.0f
         )
-        val modelConfig = OfflineTtsModelConfig(vits = vits, numThreads = 2, debug = false, provider = "cpu")
+        val modelConfig = OfflineTtsModelConfig(vits = vits, numThreads = 1, debug = false, provider = "cpu")
         val configObject = OfflineTtsConfig(model = modelConfig, maxNumSentences = 1)
         return OfflineTts(config = configObject).also { engine = it }
     }
@@ -106,5 +122,6 @@ object LocalFemaleTts {
     fun release() {
         try { engine?.release() } catch (e: Exception) { Log.w(TAG, "Release TTS engine failed", e) }
         engine = null
+        initialized = false
     }
 }

@@ -60,7 +60,7 @@ class VoiceStudioActivity : Activity() {
         root.addView(Button(this).apply {
             text = "SIMPAN PROFIL SUARA"
             setOnClickListener {
-                prefs.edit().putInt("voice_speed", speed.progress).putString("voice_provider", "local_nina").apply()
+                prefs.edit().putInt("voice_speed", speed.progress).putString("voice_provider", "local_nina").commit()
                 Toast.makeText(this@VoiceStudioActivity, "Profil suara lokal tersimpan.", Toast.LENGTH_SHORT).show()
             }
         })

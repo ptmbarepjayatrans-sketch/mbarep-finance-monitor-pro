@@ -74,7 +74,7 @@ class VoiceStudioActivity : Activity() {
                 else {
                     saveProfile()
                     VoiceAnnouncementManager.enqueue(this@VoiceStudioActivity, endpoint,
-                    "Halo, selamat datang di Mitra Abadi. Transaksi masuk sebesar satu juta dua ratus lima puluh ribu rupiah telah diterima. Pembayaran berhasil. Terima kasih.")
+                    "Cring. BCA. Dana masuk. Rp satu juta dua ratus lima puluh ribu.")
                 }
             }
         })

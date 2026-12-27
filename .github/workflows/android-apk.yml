@@ -62,14 +62,28 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            SOURCE_KEYSTORE="$RUNNER_TEMP/mbarep-source.p12"
             KEYSTORE_PATH="$RUNNER_TEMP/mbarep-release.jks"
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$SOURCE_KEYSTORE"
+            test -s "$SOURCE_KEYSTORE"
+            # The owner-generated keystore is PKCS12. Convert it to a real JKS
+            # because Android Gradle resolves the keystore type from the .jks file.
+            keytool -importkeystore -noprompt \
+              -srckeystore "$SOURCE_KEYSTORE" -srcstoretype PKCS12 \
+              -srcstorepass:env ANDROID_KEYSTORE_PASSWORD \
+              -srcalias "$ANDROID_KEY_ALIAS" -srckeypass:env ANDROID_KEY_PASSWORD \
+              -destkeystore "$KEYSTORE_PATH" -deststoretype JKS \
+              -deststorepass:env ANDROID_KEYSTORE_PASSWORD \
+              -destalias "$ANDROID_KEY_ALIAS" -destkeypass:env ANDROID_KEY_PASSWORD
+            keytool -list -keystore "$KEYSTORE_PATH" -storetype JKS \
+              -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" >/dev/null
             test -s "$KEYSTORE_PATH"
+            rm -f "$SOURCE_KEYSTORE"
             echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
             echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
-            echo "Owner-provided signing key loaded for this runner only"
+            echo "PKCS12 source converted and validated as JKS for Android signing"
           else
             echo "No owner-provided signing secrets; release APK will remain unsigned"
           fi
@@ -110,4 +124,4 @@ jobs:
           retention-days: 14
       - name: Remove temporary release signing key
         if: always()
-        run: rm -f "$RUNNER_TEMP/mbarep-release.jks"
+        run: rm -f "$RUNNER_TEMP/mbarep-release.jks" "$RUNNER_TEMP/mbarep-source.p12"

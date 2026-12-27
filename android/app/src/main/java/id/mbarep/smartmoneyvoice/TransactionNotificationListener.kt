@@ -166,6 +166,7 @@ class TransactionNotificationListener : NotificationListenerService() {
 
     private fun detectBankName(text: String, packageName: String): String {
         val known = listOf(
+            "blu by BCA Digital" to listOf("blu"),
             "Bank Central Asia" to listOf("bca", "mybca", "klikbca"),
             "Bank Rakyat Indonesia" to listOf("bri", "brimo", "bri mobile"),
             "Bank Mandiri" to listOf("mandiri", "livin"),
@@ -178,13 +179,11 @@ class TransactionNotificationListener : NotificationListenerService() {
             "Bank Mega" to listOf("bank mega", "m-smile"),
             "SeaBank" to listOf("seabank", "sea bank"),
             "Bank Neo Commerce" to listOf("neobank", "neo commerce"),
-            "blu by BCA Digital" to listOf("blu"),
             "DANA" to listOf("dana"),
             "OVO" to listOf("ovo"),
             "GoPay" to listOf("gopay", "go pay"),
             "ShopeePay" to listOf("shopeepay", "shopee pay"),
-            "LinkAja" to listOf("linkaja", "link aja"),
-            "Aplikasi Bank" to listOf("bank")
+            "LinkAja" to listOf("linkaja", "link aja")
         )
         val source = (text + " " + packageName).lowercase()
         known.firstOrNull { (_, aliases) -> aliases.any { source.contains(it) } }?.let { return it.first }
@@ -194,7 +193,7 @@ class TransactionNotificationListener : NotificationListenerService() {
 
     private fun extractSender(text: String): String? {
         val patterns = listOf(
-            Regex("(?i)(?:nama pengirim|pengirim|dari|sender|from)\\s*[:：-]?\\s*([\\p{L}][\\p{L} .'-]{1,38})")
+            Regex("(?i)(?:nama pengirim|pengirim|dari|sender|from)\\s*[:：-]?\\s*([\\p{L}][\\p{L} .'-]{1,38}?)(?=\\s+(?:berhasil|telah|pada|sebesar|senilai|dengan|untuk|melalui|ke rekening|dari rekening)\\b|[,.;\\n]|$)")
         )
         for (pattern in patterns) {
             val value = pattern.find(text)?.groupValues?.getOrNull(1)?.trim()

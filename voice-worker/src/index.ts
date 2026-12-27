@@ -58,10 +58,10 @@ export default {
       const clamp = (value: unknown, min: number, max: number, fallback: number) =>
         typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
       const voiceSettings = {
-        stability: clamp(raw.stability, 0, 1, 0.42),
-        similarity_boost: clamp(raw.similarity_boost, 0, 1, 0.86),
-        style: clamp(raw.style, 0, 1, 0.35),
-        speed: clamp(raw.speed, 0.7, 1.2, 0.94),
+        stability: clamp(raw.stability, 0, 1, 0.34),
+        similarity_boost: clamp(raw.similarity_boost, 0, 1, 0.88),
+        style: clamp(raw.style, 0, 1, 0.52),
+        speed: clamp(raw.speed, 0.7, 1.2, 0.92),
         use_speaker_boost: raw.use_speaker_boost !== false
       };
 

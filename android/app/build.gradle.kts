@@ -32,8 +32,8 @@ android {
         applicationId = "id.mbarep.smartmoneyvoice"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10
-        versionName = "3.9"
+        versionCode = 11
+        versionName = "4.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -53,6 +53,4 @@ kotlin {
 }
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    implementation(files("libs/sherpa-onnx.aar"))
-    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
-}
+        }

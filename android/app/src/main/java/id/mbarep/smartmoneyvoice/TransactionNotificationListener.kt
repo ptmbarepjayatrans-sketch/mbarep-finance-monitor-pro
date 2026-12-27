@@ -324,7 +324,7 @@ class TransactionNotificationListener : NotificationListenerService() {
                     samples[i] = ((fundamental + overtone + shimmer) * envelope * 10500).toInt().coerceIn(-32768, 32767).toShort()
                 }
                 @Suppress("DEPRECATION")
-                val track = AudioTrack(AudioManager.STREAM_NOTIFICATION, sampleRate, AudioFormat.CHANNEL_OUT_MONO,
+                val track = AudioTrack(AudioManager.STREAM_ALARM, sampleRate, AudioFormat.CHANNEL_OUT_MONO,
                     AudioFormat.ENCODING_PCM_16BIT, samples.size * 2, AudioTrack.MODE_STATIC)
                 track.write(samples, 0, samples.size)
                 track.play()

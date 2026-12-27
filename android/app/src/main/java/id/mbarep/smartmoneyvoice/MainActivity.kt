@@ -4,8 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.provider.Settings
@@ -147,13 +145,13 @@ class MainActivity : Activity() {
             setOnClickListener { openSelectedAppNotificationSettings() }
         })
         root.addView(TextView(this).apply {
-            text = "SUARA PEREMPUAN LOKAL • GRATIS"
+            text = "SUARA BAHASA INDONESIA • LOKAL"
             textSize = 18f
             setTextColor(0xFFF3F6FC.toInt())
             setPadding(0, pad, 0, 4)
         })
         root.addView(TextView(this).apply {
-            text = "Mesin suara Nina Bahasa Indonesia sudah tertanam di APK. Pengumuman diproses langsung di HP, gratis, dan dapat berjalan offline tanpa unduhan model tambahan atau mengirim isi transaksi ke server."
+            text = "Menggunakan mesin Text-to-speech Android dan data Bahasa Indonesia yang tersedia di HP. Pemrosesan dilakukan di perangkat tanpa mengirim isi transaksi ke server."
             textSize = 13f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, 4, 0, pad)
@@ -177,7 +175,7 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
-            text = "▶  TES SUARA PEREMPUAN LOKAL"
+            text = "▶  TES SUARA BAHASA INDONESIA"
             setOnClickListener {
                 if (!voiceEnabled.isChecked) {
                     Toast.makeText(this@MainActivity, "Aktifkan pembacaan suara terlebih dahulu.", Toast.LENGTH_SHORT).show()
@@ -187,7 +185,7 @@ class MainActivity : Activity() {
                         this@MainActivity, "",
                         "Halo, ini suara perempuan lokal Mitra Abadi. Dana masuk sebesar satu juta dua ratus lima puluh ribu rupiah."
                     )
-                    Toast.makeText(this@MainActivity, "Tes suara diproses langsung di perangkat menggunakan model yang sudah tertanam di APK.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "Tes suara diproses langsung di perangkat menggunakan mesin suara Android di perangkat.", Toast.LENGTH_LONG).show()
                 }
             }
         })
@@ -202,7 +200,6 @@ class MainActivity : Activity() {
             setPadding(0, pad * 2, 0, 0)
         })
         setContentView(ScrollView(this).apply { addView(root) })
-        animatePremiumInterface(root)
         updateStatus(status)
         requestNotificationPermissionIfNeeded()
     }
@@ -211,42 +208,6 @@ class MainActivity : Activity() {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 889)
-        }
-    }
-
-    private fun animatePremiumInterface(root: LinearLayout) {
-        // Elegant staggered entrance for every dashboard section.
-        for (index in 0 until root.childCount) {
-            val child = root.getChildAt(index)
-            child.alpha = 0f
-            child.translationY = 22f * resources.displayMetrics.density
-            child.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setStartDelay((index * 34L).coerceAtMost(680L))
-                .setDuration(520L)
-                .setInterpolator(DecelerateInterpolator(1.7f))
-                .start()
-            if (child is Button) {
-                child.setOnTouchListener { view, event ->
-                    when (event.action) {
-                        android.view.MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.975f).scaleY(0.975f).setDuration(90L).start()
-                        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
-                            view.animate().scaleX(1f).scaleY(1f).setDuration(150L).start()
-                    }
-                    false
-                }
-            }
-        }
-        val logo = root.getChildAt(0)
-        logo.pivotX = logo.width / 2f
-        logo.pivotY = logo.height / 2f
-        ObjectAnimator.ofFloat(logo, View.ALPHA, 0.82f, 1f).apply {
-            duration = 2200L
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            startDelay = 900L
-            start()
         }
     }
 

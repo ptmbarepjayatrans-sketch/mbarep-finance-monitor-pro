@@ -115,7 +115,7 @@ class TransactionNotificationListener : NotificationListenerService() {
         }
         showSingleNotification(
             if (incoming) "Pembayaran diterima • $bank" else if (outgoing) "Transaksi diproses • $bank" else "Pembaruan transaksi • $bank",
-            listOf(amount?.let { "Nominal Rp $it" }, details.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" • ").ifBlank { "Ketuk untuk melihat aplikasi." }
+            listOf(amount?.let { "Nominal Rp $it" }, "Transaksi terdeteksi").filterNotNull().joinToString(" • ").ifBlank { "Ketuk untuk melihat aplikasi." }
         )
         VoiceAnnouncementManager.enqueue(this, endpoint, spoken, transaction = true)
     }

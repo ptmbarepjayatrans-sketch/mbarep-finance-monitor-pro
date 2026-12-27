@@ -37,6 +37,7 @@ object VoiceAnnouncementManager {
     @Volatile private var stopGeneration = 0L
     private var activeStop: (() -> Unit)? = null
     @Volatile private var activeChime: MediaPlayer? = null
+    @Volatile private var activeIntroTrack: AudioTrack? = null
 
     @Synchronized private fun startWorker() {
         if (workerStarted) return
@@ -84,6 +85,10 @@ object VoiceAnnouncementManager {
         synchronized(transactions) { transactions.clear() }
         synchronized(general) { general.clear() }
         main.post {
+            try { activeIntroTrack?.pause() } catch (_: Exception) {}
+            try { activeIntroTrack?.flush() } catch (_: Exception) {}
+            try { activeIntroTrack?.release() } catch (_: Exception) {}
+            activeIntroTrack = null
             try { activeChime?.stop() } catch (_: Exception) {}
             try { activeChime?.release() } catch (_: Exception) {}
             activeChime = null
@@ -280,6 +285,7 @@ object VoiceAnnouncementManager {
                     pcm.size * 2,
                     AudioTrack.MODE_STATIC
                 )
+                activeIntroTrack = track
                 if (track?.state == AudioTrack.STATE_INITIALIZED) {
                     track?.write(pcm, 0, pcm.size)
                     track?.play()
@@ -287,6 +293,7 @@ object VoiceAnnouncementManager {
                 }
                 try { track?.stop() } catch (_: Exception) {}
                 try { track?.release() } catch (_: Exception) {}
+                if (activeIntroTrack === track) activeIntroTrack = null
                 track = null
 
                 // Follow the musical intro with the bundled glass-bell signature.
@@ -324,4 +331,5 @@ object VoiceAnnouncementManager {
                 main.post(done)
             }
         }, "SmartMoneyVoice-IntroJingle").start()
-    }}
+    }
+}

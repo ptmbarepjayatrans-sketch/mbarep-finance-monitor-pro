@@ -244,9 +244,52 @@ object VoiceAnnouncementManager {
 
     private fun premiumChime(context: Context, done: () -> Unit) {
         Thread({
+            var track: AudioTrack? = null
             var player: MediaPlayer? = null
             try {
-                // Original four-note resonant chime, bundled offline in the APK.
+                // A short, original six-note startup jingle is synthesized locally.
+                // No copyrighted song, network request, or large audio model is required.
+                val sampleRate = 22050
+                val notes = doubleArrayOf(523.25, 659.25, 783.99, 659.25, 880.00, 1046.50)
+                val noteMs = 145
+                val gapMs = 28
+                val samplesPerNote = sampleRate * noteMs / 1000
+                val gapSamples = sampleRate * gapMs / 1000
+                val pcm = ShortArray(notes.size * (samplesPerNote + gapSamples))
+                var cursor = 0
+                notes.forEachIndexed { index, frequency ->
+                    for (i in 0 until samplesPerNote) {
+                        val t = i.toDouble() / sampleRate
+                        val fadeIn = (i / (sampleRate * 0.012)).coerceIn(0.0, 1.0)
+                        val fadeOut = ((samplesPerNote - i) / (sampleRate * 0.035)).coerceIn(0.0, 1.0)
+                        val envelope = minOf(fadeIn, fadeOut)
+                        val fundamental = sin(2.0 * PI * frequency * t)
+                        val harmonic = sin(2.0 * PI * frequency * 2.0 * t) * 0.22
+                        val shimmer = sin(2.0 * PI * frequency * 3.0 * t) * 0.08
+                        val accent = if (index == notes.lastIndex) 1.12 else 1.0
+                        pcm[cursor++] = (32767.0 * 0.28 * envelope * (fundamental + harmonic + shimmer) * accent)
+                            .toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                    }
+                    repeat(gapSamples) { pcm[cursor++] = 0 }
+                }
+                track = AudioTrack(
+                    AudioManager.STREAM_ALARM,
+                    sampleRate,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    pcm.size * 2,
+                    AudioTrack.MODE_STATIC
+                )
+                if (track?.state == AudioTrack.STATE_INITIALIZED) {
+                    track?.write(pcm, 0, pcm.size)
+                    track?.play()
+                    Thread.sleep((pcm.size * 1000L / sampleRate) + 120L)
+                }
+                try { track?.stop() } catch (_: Exception) {}
+                try { track?.release() } catch (_: Exception) {}
+                track = null
+
+                // Follow the musical intro with the bundled glass-bell signature.
                 val sample = File(context.cacheDir, "mitra-abadi-chime.wav")
                 if (!sample.exists() || sample.length() < 50_000L) {
                     context.assets.open("sounds/glass-bell.wav").use { input ->
@@ -272,14 +315,13 @@ object VoiceAnnouncementManager {
                     Log.w("SmartMoneyVoice", "Bell sample playback timed out")
                 }
             } catch (e: Exception) {
-                Log.w("SmartMoneyVoice", "Recorded bell sample unavailable", e)
+                Log.w("SmartMoneyVoice", "Intro jingle or bell unavailable", e)
             } finally {
+                try { track?.release() } catch (_: Exception) {}
                 if (activeChime === player) activeChime = null
                 try { player?.release() } catch (_: Exception) {}
-                // The bundled chime is copied only for playback; remove its cache copy afterwards.
                 try { File(context.cacheDir, "mitra-abadi-chime.wav").delete() } catch (_: Exception) {}
                 main.post(done)
             }
-        }, "SmartMoneyVoice-RecordedBell").start()
-    }
-}
+        }, "SmartMoneyVoice-IntroJingle").start()
+    }}

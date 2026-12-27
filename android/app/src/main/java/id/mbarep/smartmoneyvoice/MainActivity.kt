@@ -61,7 +61,7 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, BatterySettingsActivity::class.java)) }
         })
         root.addView(Button(this).apply {
-            text = "🎙  VOICE STUDIO – PILIH SUARA MANUSIA"
+            text = "🎙  VOICE STUDIO – ATUR SUARA"
             setOnClickListener { startActivity(Intent(this@MainActivity, VoiceStudioActivity::class.java)) }
         })
         root.addView(TextView(this).apply {

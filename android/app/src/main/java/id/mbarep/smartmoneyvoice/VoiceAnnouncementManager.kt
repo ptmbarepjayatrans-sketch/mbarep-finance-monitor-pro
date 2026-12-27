@@ -169,6 +169,13 @@ object VoiceAnnouncementManager {
                 main.post { audioFile.delete() }
                 Log.w("SmartMoneyVoice", "Voice playback timed out; queue will advance")
             }
+        } catch (e: OutOfMemoryError) {
+            // The embedded neural model is memory intensive on entry-level phones.
+            // Fail this announcement cleanly and release native model memory instead of killing the queue worker.
+            Log.e("SmartMoneyVoice", "Not enough memory for this voice announcement; releasing local voice engine")
+            try { LocalFemaleTts.release() } catch (_: Exception) {}
+            try { file?.delete() } catch (_: Exception) {}
+            System.gc()
         } catch (e: Exception) {
             Log.e("SmartMoneyVoice", "Voice announcement failed", e)
             file?.delete()

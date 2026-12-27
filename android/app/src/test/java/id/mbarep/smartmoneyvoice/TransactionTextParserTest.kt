@@ -23,7 +23,7 @@ class TransactionTextParserTest {
     }
 
     @Test fun parsesInternationalCurrencyGrouping() {
-        assertEquals("satu juta dua ratus lima puluh ribu", TransactionTextParser.extractAmount("IDR 1,250.00"))
+        assertEquals("satu juta dua ratus lima puluh ribu", TransactionTextParser.extractAmount("IDR 1,250,000.00"))
     }
 
     @Test fun ignoresZeroAndUnreasonableAmounts() {

@@ -27,13 +27,15 @@ import kotlin.math.sin
  * Transaction jobs are served before battery/test jobs; only one MP3 can play at a time.
  */
 object VoiceAnnouncementManager {
-    private data class Job(val context: Context, val endpoint: String, val text: String, val transaction: Boolean, val onFinished: (() -> Unit)?)
+    private data class Job(val context: Context, val endpoint: String, val text: String, val transaction: Boolean, val generation: Long, val onFinished: (() -> Unit)?)
     private val transactions = LinkedBlockingQueue<Job>()
     private val general = LinkedBlockingQueue<Job>()
     private val main = Handler(Looper.getMainLooper())
     private const val MAX_TRANSACTION_QUEUE = 32
     private const val MAX_GENERAL_QUEUE = 8
     @Volatile private var workerStarted = false
+    @Volatile private var stopGeneration = 0L
+    private var activeStop: (() -> Unit)? = null
 
     @Synchronized private fun startWorker() {
         if (workerStarted) return
@@ -58,7 +60,7 @@ object VoiceAnnouncementManager {
         val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val localVoice = prefs.getString("voice_provider", "local_nina") == "local_nina"
         if ((!localVoice && !endpoint.startsWith("https://")) || text.isBlank()) return
-        val job = Job(context.applicationContext, endpoint, text.take(600), transaction, onFinished)
+        val job = Job(context.applicationContext, endpoint, text.take(600), transaction, stopGeneration, onFinished)
         val queue = if (transaction) transactions else general
         val limit = if (transaction) MAX_TRANSACTION_QUEUE else MAX_GENERAL_QUEUE
         synchronized(queue) {
@@ -69,6 +71,14 @@ object VoiceAnnouncementManager {
             queue.offer(job)
         }
         startWorker()
+    }
+
+    /** Immediately stop current speech and discard pending announcements. */
+    fun stopAll() {
+        stopGeneration += 1L
+        synchronized(transactions) { transactions.clear() }
+        synchronized(general) { general.clear() }
+        main.post { activeStop?.invoke() }
     }
 
     private fun process(job: Job) {
@@ -131,13 +141,24 @@ object VoiceAnnouncementManager {
             }
             val readyFile = file ?: return
             if (!readyFile.exists() || readyFile.length() == 0L) return
+            if (job.generation != stopGeneration) {
+                readyFile.delete()
+                return
+            }
             if (job.transaction && !prefs.getBoolean("voice_enabled", true)) {
                 readyFile.delete()
                 return
             }
             val ready = CountDownLatch(1)
             val audioFile = readyFile
-            main.post { play(audioFile, job.context) { ready.countDown() } }
+            main.post {
+                if (job.generation == stopGeneration) {
+                    play(audioFile, job.context) { ready.countDown() }
+                } else {
+                    audioFile.delete()
+                    ready.countDown()
+                }
+            }
             if (!ready.await(150, TimeUnit.SECONDS)) {
                 main.post { audioFile.delete() }
                 Log.w("SmartMoneyVoice", "Voice playback timed out; queue will advance")
@@ -159,6 +180,7 @@ object VoiceAnnouncementManager {
             if (completed.compareAndSet(false, true)) {
                 Log.w("SmartMoneyVoice", "Playback watchdog stopped a stuck announcement")
                 try { player?.stop() } catch (_: Exception) {}
+                activeStop = null
                 try { player?.release() } catch (_: Exception) {}
                 player = null
                 file.delete()
@@ -169,6 +191,7 @@ object VoiceAnnouncementManager {
         fun finishOnce() {
             if (!completed.compareAndSet(false, true)) return
             main.removeCallbacks(watchdog)
+            activeStop = null
             try { player?.release() } catch (_: Exception) {}
             player = null
             file.delete()
@@ -176,6 +199,7 @@ object VoiceAnnouncementManager {
         }
         try {
             player = MediaPlayer()
+            activeStop = { finishOnce() }
             val mp = player!!
             // Route speech explicitly to Android's ALARM stream.
             mp.setAudioAttributes(AudioAttributes.Builder()

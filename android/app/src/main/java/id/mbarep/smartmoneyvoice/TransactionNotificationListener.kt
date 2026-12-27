@@ -80,26 +80,29 @@ class TransactionNotificationListener : NotificationListenerService() {
 
         val bank = detectBankName(rawText, sbn.packageName)
         val amount = extractAmount(rawText)
-        val direction = when {
-            incoming -> "Transaksi masuk"
-            outgoing -> "Transaksi keluar"
-            else -> "Pembaruan transaksi"
+        val sender = if (prefs.getBoolean("announce_sender", true)) extractSender(rawText) else null
+        val bankShort = when (bank) {
+            "Bank Central Asia" -> "BCA"
+            "Bank Rakyat Indonesia" -> "BRI"
+            "Bank Mandiri" -> "Mandiri"
+            "Bank Negara Indonesia" -> "BNI"
+            "Bank Syariah Indonesia" -> "BSI"
+            "Bank CIMB Niaga" -> "CIMB"
+            "Bank Permata" -> "Permata"
+            "Bank Danamon" -> "Danamon"
+            "Bank Mega" -> "Bank Mega"
+            "blu by BCA Digital" -> "blu"
+            else -> bank
         }
-        val details = body.ifBlank { title }
-            .replace(Regex("(?i)\\b(?:rp\\.?|idr)\\s*[0-9][0-9.,]*\\s*(?:rupiah)?"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        val amountSentence = if (prefs.getBoolean("announce_amount", true)) amount?.let { "Nominal ${it} rupiah." }.orEmpty() else ""
-        val senderSentence = if (prefs.getBoolean("announce_sender", true)) extractSender(rawText)?.let { "Pengirim $it." }.orEmpty() else ""
-        val detailSentence = if (prefs.getBoolean("announce_details", true)) details.takeIf { it.isNotBlank() && it.lowercase() != bank.lowercase() }?.let { "Informasi pembayaran: $it." }.orEmpty() else ""
-        val bankSentence = if (prefs.getBoolean("announce_bank", true)) "Sumber pembayaran $bank." else ""
-        val opening = when {
-            incoming -> "Pembayaran diterima."
-            outgoing -> "Transaksi berhasil diproses."
-            else -> "Ada pemberitahuan transaksi."
-        }
-        val spoken = "$opening $bankSentence $senderSentence $amountSentence $detailSentence"
-            .replace(Regex("\\s+"), " ").trim().take(600)
+        val amountWords = if (prefs.getBoolean("announce_amount", true)) amount else null
+        // Short premium announcement: chime, source, direction, optional sender and amount.
+        val spoken = buildList {
+            add("Cring.")
+            if (prefs.getBoolean("announce_bank", true)) add(bankShort + ".")
+            add(if (incoming) "Dana masuk." else if (outgoing) "Dana keluar." else "Transaksi.")
+            if (incoming && !sender.isNullOrBlank()) add("Dari $sender.")
+            if (!amountWords.isNullOrBlank()) add("Rp $amountWords.")
+        }.joinToString(" ").take(220)
 
         val key = "${sbn.packageName}:${rawText.lowercase().hashCode()}"
         val now = System.currentTimeMillis()

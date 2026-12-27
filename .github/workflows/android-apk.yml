@@ -6,8 +6,8 @@ on:
       - "android/**"
       - ".github/workflows/android-apk.yml"
 concurrency:
-  group: smart-money-voice-android-build-v4
-  cancel-in-progress: false
+  group: smart-money-voice-android-build-v5
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
@@ -64,6 +64,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: smart-money-voice-premium-v2.1.1-apk
+          name: smart-money-voice-premium-v2.1.2-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14

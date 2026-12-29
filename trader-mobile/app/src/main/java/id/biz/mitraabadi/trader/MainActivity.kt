@@ -307,11 +307,16 @@ class MainActivity : Activity() {
     private fun fmt(o:JSONObject,k:String)=if(o.has(k)&&!o.isNull(k)) o.opt(k).toString() else "—"
     private fun confirmControl(name:String,enabled:Boolean){
         if(!currentStatus.optBoolean("controlsReady",false)){alert("Kontrol belum aktif","EA belum mengonfirmasi integrasi kontrol. Tidak ada perubahan trading yang dikirim.");return}
-        AlertDialog.Builder(this).setTitle("Konfirmasi tindakan").setMessage("Ubah $name menjadi ${if(enabled)"OFF" else "ON"}? Semua pengaman risiko tetap aktif.")
-            .setNegativeButton("Batal",null).setPositiveButton("Konfirmasi"){_,_->io.execute{try{
-                ApiClient.request(this,"/v1/control","POST",JSONObject().put("name",name).put("enabled",!enabled).put("confirm",true))
-                runOnUiThread{Toast.makeText(this,"Perintah diterima",Toast.LENGTH_SHORT).show();refresh()}
-            }catch(e:Exception){runOnUiThread{alert("Kontrol gagal",e.message?:"API tidak tersedia")}}}}.show()
+        val target=!enabled
+        io.execute{try{
+            ApiClient.request(this,"/v1/control","POST",JSONObject().put("name",name).put("enabled",target).put("confirm",true))
+            runOnUiThread{Toast.makeText(this,if(target)"Robot diaktifkan. Menunggu sinyal valid." else "Entry baru dihentikan.",Toast.LENGTH_SHORT).show();refresh()}
+        }catch(e:Exception){runOnUiThread{
+            syncingSwitches=true
+            if(name=="ea_enabled")eaSwitch.isChecked=enabled else masterSwitch.isChecked=enabled
+            syncingSwitches=false
+            alert("Kontrol gagal",e.message?:"API tidak tersedia; status sakelar dikembalikan.")
+        }}}
     }
     private fun showOrderDialog(){
         if(!currentStatus.optBoolean("connected")||currentStatus.optBoolean("stale")||!currentStatus.optBoolean("controlsReady")){

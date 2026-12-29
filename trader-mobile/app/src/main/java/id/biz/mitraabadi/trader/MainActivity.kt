@@ -193,7 +193,6 @@ class MainActivity : Activity() {
     private lateinit var riskText: TextView
     private lateinit var riskInput: EditText
     private lateinit var maxRiskInput: EditText
-    private lateinit var dailyInput: EditText
     private lateinit var maxPosInput: EditText
     private lateinit var logText: TextView
     private lateinit var marketText: TextView
@@ -328,10 +327,9 @@ class MainActivity : Activity() {
         riskText=label("Memuat parameter risiko...",13,white,false);card(body,riskText)
         riskInput=numericField("Risk per transaksi (%)","0.25")
         maxRiskInput=numericField("Batas total risiko (%)","1.0")
-        dailyInput=numericField("Batas rugi harian (%)","10")
         maxPosInput=numericField("Maksimum posisi (1–5)","5",false)
         body.addView(riskInput,marginParams());body.addView(maxRiskInput,marginParams())
-        body.addView(dailyInput,marginParams());body.addView(maxPosInput,marginParams())
+        body.addView(maxPosInput,marginParams())
         addButton(body,"SIMPAN PARAMETER RISIKO",amber) { saveRiskSettings() }
         addButton(body,"AKTIFKAN ROBOT MELAYANG",green) { enableOverlay() }
         addButton(body,"GAMBAR-DALAM-GAMBAR",amber) { enterPip() }
@@ -431,17 +429,22 @@ class MainActivity : Activity() {
                 trafficText.text="Request API terukur: ${apiRequestCount.get()} • Latensi terakhir: ${lastApiLatencyMs} ms\nHeartbeat VPS: ${s.optString("updatedAt","—")}\nQuote age: ${a.optJSONObject("market")?.optString("tickAgeSeconds","—")} detik"
                 if(System.currentTimeMillis()-lastAiRequestAt>=300000L){loadAiAnalysis()}
                 val risk=s.optJSONObject("risk")
+                val aiRisk=s.optJSONObject("aiSpread")
+                val aiDailyStop=aiRisk?.optDouble("dailyStopPct",5.0) ?: 5.0
+                val aiDailyReason=aiRisk?.optString("dailyStopReason","AI tidak tersedia; fallback konservatif 5%") ?: "AI tidak tersedia; fallback konservatif 5%"
+                val aiRiskFresh=aiRisk?.optBoolean("fresh",false) ?: false
                 riskText.text=if(risk!=null) "Live orders: " + (if(risk.optBoolean("enableLiveOrders"))"ON" else "OFF") +
                     "\nRisk/trade: " + risk.optDouble("riskPct",0.0) + "%" +
-                    "\nBatas risk: " + risk.optDouble("maxRiskPct",0.0) + "%" +
-                    "\nDaily stop: " + risk.optDouble("dailyStopPct",0.0) + "%" +
+                    "\nBatas total risiko: " + risk.optDouble("maxRiskPct",0.0) + "%" +
+                    "\nAI DAILY STOP: " + aiDailyStop + "% • " + (if(aiRiskFresh)"LIVE" else "FALLBACK") +
+                    "\nAlasan AI: " + aiDailyReason +
+                    "\nBatas keras harian: " + risk.optDouble("dailyStopPct",10.0) + "% (maksimal 15%)" +
                     "\nMaks. posisi: " + risk.optInt("maxPositions",0) +
-                    "\nSpread: keputusan AI dinamis dari biaya transaksi, ATR, dan peluang bersih; tanpa batas angka manual."
+                    "\nSpread: AI menilai biaya transaksi, ATR, volatilitas, dan peluang bersih tanpa batas angka manual."
                     else "Parameter risiko belum tersedia dari VPS."
                 if(risk!=null){
                     if(!riskInput.hasFocus())riskInput.setText(risk.opt("riskPct").toString())
                     if(!maxRiskInput.hasFocus())maxRiskInput.setText(risk.opt("maxRiskPct").toString())
-                    if(!dailyInput.hasFocus())dailyInput.setText(risk.opt("dailyStopPct").toString())
                     if(!maxPosInput.hasFocus())maxPosInput.setText(risk.opt("maxPositions").toString())
                 }
                 logText.text="VPS: ${s.optString("vps","—")}\nMT5: ${s.optString("mt5","—")}\nBroker: ${s.optString("broker","—")}\nEA: ${s.optString("ea","—")}\nAlgo Trading MT5: ${if(s.optBoolean("algoTrading"))"Diizinkan" else "Tidak diizinkan"}\nRisk guard: ${if(s.optBoolean("dailyLossLocked"))"TERKUNCI" else "Status normal / menunggu"}\nUpdate: ${s.optString("updatedAt","—")}"
@@ -475,12 +478,12 @@ class MainActivity : Activity() {
         try{
             val r=riskInput.text.toString().toDouble()
             val m=maxRiskInput.text.toString().toDouble()
-            val d=dailyInput.text.toString().toDouble()
+            val d=currentStatus.optJSONObject("risk")?.optDouble("dailyStopPct",10.0) ?: 10.0
             val n=maxPosInput.text.toString().toInt()
             val invalid=RiskPolicy.validate(r,m,d,n)
             if(invalid!=null){alert("Nilai di luar batas aman",invalid);return}
             AlertDialog.Builder(this).setTitle("Konfirmasi perubahan risiko")
-                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5). Spread dinilai AI dari kondisi pasar, volatilitas, biaya transaksi, dan potensi edge tanpa batas min/max manual.")
+                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, batas keras harian "+d+"% (maksimal 15%), maksimum "+n+" posisi. Batas harian aktif dipilih AI secara otomatis dan hanya boleh diperketat, tidak boleh dilonggarkan selama hari berjalan.")
                 .setNegativeButton("Batal",null).setPositiveButton("Terapkan"){_,_->io.execute{try{
                     val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("confirm",true)
                     ApiClient.request(this,"/v1/settings","POST",body)

@@ -18,6 +18,22 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 // Native owner dashboard for secure MT5 monitoring.
+
+private class SparklineView(context:android.content.Context):View(context){
+    private val values=ArrayList<Float>()
+    private val line=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(84,220,190);strokeWidth=4f;style=android.graphics.Paint.Style.STROKE;strokeCap=android.graphics.Paint.Cap.ROUND;strokeJoin=android.graphics.Paint.Join.ROUND}
+    private val fill=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(35,84,220,190);style=android.graphics.Paint.Style.FILL}
+    fun addValue(v:Float){if(v<=0f)return;if(values.isEmpty()||values.last()!=v)values.add(v);while(values.size>50)values.removeAt(0);invalidate()}
+    override fun onDraw(canvas:android.graphics.Canvas){
+        super.onDraw(canvas)
+        if(values.size<2){val p=android.graphics.Paint(3).apply{color=Color.LTGRAY;textSize=25f};canvas.drawText("Mengumpulkan harga live…",12f,height/2f,p);return}
+        val mn=values.minOrNull()?:0f;val mx=values.maxOrNull()?:mn;val range=(mx-mn).coerceAtLeast(0.0001f)
+        val left=12f;val right=width-12f;val top=12f;val bottom=height-12f;val path=android.graphics.Path()
+        values.forEachIndexed{i,v->val x=left+(right-left)*i/(values.size-1).toFloat();val y=bottom-(v-mn)/range*(bottom-top);if(i==0)path.moveTo(x,y)else path.lineTo(x,y)}
+        val area=android.graphics.Path(path);area.lineTo(right,bottom);area.lineTo(left,bottom);area.close();canvas.drawPath(area,fill);canvas.drawPath(path,line)
+    }
+}
+
 class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var root: LinearLayout
@@ -30,6 +46,12 @@ class MainActivity : Activity() {
     private lateinit var maxPosInput: EditText
     private lateinit var maxSpreadInput: EditText
     private lateinit var logText: TextView
+    private lateinit var marketText: TextView
+    private lateinit var analysisText: TextView
+    private lateinit var eaSwitch: Switch
+    private lateinit var masterSwitch: Switch
+    private lateinit var priceChart: SparklineView
+    private var syncingSwitches = false
     private lateinit var urlInput: EditText
     private lateinit var codeInput: EditText
     private var currentStatus = JSONObject()
@@ -77,10 +99,18 @@ class MainActivity : Activity() {
         body.addView(section("RINGKASAN AKUN"))
         dataText = label("Saldo       —\nEquity      —\nProfit/Loss —\nFree Margin —\nMargin      —\nMargin Level—\n\nBelum ada data live. Pasangkan aplikasi dengan VPS.",15,white,false)
         card(body,dataText)
+        body.addView(section("HARGA LIVE XAUUSDc"))
+        marketText = label("Menunggu harga bid/ask dari MT5…",13,white,false)
+        card(body,marketText)
+        priceChart = SparklineView(this)
+        card(body,priceChart)
+        body.addView(section("ANALISIS & ALASAN ROBOT MENUNGGU"))
+        analysisText = label("Menunggu analisis live…",13,white,false)
+        card(body,analysisText)
         body.addView(section("SISTEM & KONTROL"))
         addButton(body,"REFRESH DATA",blue) { refresh() }
-        addButton(body,"EA ON / OFF",green) { confirmControl("ea_enabled",currentStatus.optBoolean("eaEnabled")) }
-        addButton(body,"GERBANG TRADING APLIKASI ON / OFF",amber) { confirmControl("master_gate_enabled",currentStatus.optBoolean("masterGateEnabled")) }
+        eaSwitch = addToggle(body,"EA AUTOMATIC ENTRY","ea_enabled",green)
+        masterSwitch = addToggle(body,"MASTER TRADING GATE","master_gate_enabled",amber)
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
         addButton(body,"ORDER BUY / SELL XAUUSDc",green) { showOrderDialog() }
         addButton(body,"KELOLA TIKET: CLOSE / MODIFY / CANCEL",amber) { showManageDialog() }
@@ -122,9 +152,42 @@ class MainActivity : Activity() {
             val s=ApiClient.request(this,"/v1/status"); val a=ApiClient.request(this,"/v1/account")
             currentStatus=s; currentAccount=a
             runOnUiThread {
-                statusText.text=if(s.optBoolean("connected")&&!s.optBoolean("stale")) "● TERHUBUNG • DATA LIVE" else "● OFFLINE / DATA KEDALUWARSA"
-                statusText.setTextColor(if(s.optBoolean("connected")&&!s.optBoolean("stale")) green else red)
-                dataText.text="Saldo       ${fmt(a,"balance")} ${a.optString("currency","")}\nEquity      ${fmt(a,"equity")}\nProfit/Loss ${fmt(a,"profit")}\nFree Margin ${fmt(a,"freeMargin")}\nMargin      ${fmt(a,"margin")}\nMargin Level ${fmt(a,"marginLevel")}%\n\nPosisi: ${a.optJSONArray("positions")?.length()?:0} • Pending: ${a.optJSONArray("orders")?.length()?:0}"
+                val online=s.optBoolean("connected")&&!s.optBoolean("stale")
+                statusText.text=if(online) "● TERHUBUNG • DATA LIVE" else "● OFFLINE / DATA KEDALUWARSA"
+                statusText.setTextColor(if(online) green else red)
+                syncingSwitches=true
+                eaSwitch.isChecked=s.optBoolean("eaEnabled")
+                masterSwitch.isChecked=s.optBoolean("masterGateEnabled")
+                syncingSwitches=false
+                dataText.text="Saldo       "+fmt(a,"balance")+" "+a.optString("currency","")+
+                    "\nEquity      "+fmt(a,"equity")+
+                    "\nProfit/Loss "+fmt(a,"profit")+
+                    "\nFree Margin "+fmt(a,"freeMargin")+
+                    "\nMargin      "+fmt(a,"margin")+
+                    "\nMargin Level "+fmt(a,"marginLevel")+"%"+
+                    "\n\nPosisi: "+(a.optJSONArray("positions")?.length()?:0)+
+                    " • Pending: "+(a.optJSONArray("orders")?.length()?:0)
+                val market=a.optJSONObject("market")
+                if(market!=null){
+                    val spread=market.optInt("spreadPoints",0)
+                    val max=market.optInt("maxSpreadPoints",0)
+                    val bid=market.optDouble("bid",0.0)
+                    val ask=market.optDouble("ask",0.0)
+                    marketText.text="BID   "+bid+"\nASK   "+ask+
+                        "\nSPREAD   "+spread+" points / batas "+max+
+                        "\nUsia quote   "+market.optString("tickAgeSeconds","—")+" detik"
+                    if(bid>0) priceChart.addValue(bid.toFloat())
+                    analysisText.text=when(market.optString("entryBlockReason","UNKNOWN")){
+                        "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • SPREAD TERLALU TINGGI\nSpread "+spread+" points melewati batas "+max+". Robot menunggu spread turun; batas tidak dinaikkan otomatis."
+                        "ALGO_TRADING_DISABLED" -> "ENTRY DITAHAN • ALGO TRADING MT5 OFF\nIzin trading otomatis terminal belum aktif."
+                        "MT5_DISCONNECTED" -> "ENTRY DITAHAN • MT5 TERPUTUS\nMenunggu koneksi terminal pulih."
+                        "NO_FRESH_QUOTE" -> "ENTRY DITAHAN • QUOTE TIDAK FRESH\nMenunggu tick harga terbaru."
+                        else -> "MENUNGGU SINYAL STRATEGI VALID\nEMA crossover dan RSI pada M15; konfirmasi minimal 6/8 timeframe termasuk H4 dan D1; filter berita USD, spread, margin, serta batas risiko tetap berlaku."
+                    }
+                } else {
+                    marketText.text="Data bid/ask belum tersedia."
+                    analysisText.text="Belum menerima analisis pasar dari VPS."
+                }
                 val risk=s.optJSONObject("risk")
                 riskText.text=if(risk!=null) "Live orders: " + (if(risk.optBoolean("enableLiveOrders"))"ON" else "OFF") +
                     "\nRisk/trade: " + risk.optDouble("riskPct",0.0) + "%" +
@@ -143,6 +206,24 @@ class MainActivity : Activity() {
                 logText.text="VPS: ${s.optString("vps","—")}\nMT5: ${s.optString("mt5","—")}\nBroker: ${s.optString("broker","—")}\nEA: ${s.optString("ea","—")}\nAlgo Trading MT5: ${if(s.optBoolean("algoTrading"))"Diizinkan" else "Tidak diizinkan"}\nRisk guard: ${if(s.optBoolean("dailyLossLocked"))"TERKUNCI" else "Status normal / menunggu"}\nUpdate: ${s.optString("updatedAt","—")}"
             }
         } catch(e:Exception){runOnUiThread{statusText.text="● OFFLINE • ${e.message}";statusText.setTextColor(red);logText.text="Tidak ada data live. Data contoh tidak ditampilkan."}} }
+    }
+    private fun addToggle(parent:LinearLayout,title:String,name:String,color:Int):Switch {
+        val holder=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL;setPadding(14,10,14,10)
+            background=GradientDrawable().apply{setColor(panel);cornerRadius=18f;setStroke(1,Color.argb(55,150,180,220))}
+        }
+        val sw=Switch(this).apply {
+            text=title;textSize=13f;setTextColor(white)
+            setOnCheckedChangeListener { _, checked ->
+                val key=if(name=="ea_enabled")"eaEnabled" else "masterGateEnabled"
+                if(!syncingSwitches && currentStatus.optBoolean(key)!=checked)
+                    confirmControl(name,currentStatus.optBoolean(key))
+            }
+        }
+        holder.addView(sw)
+        holder.addView(label(if(name=="ea_enabled")"Mengizinkan robot mencari entry otomatis saat sinyal valid." else "Gerbang izin entry utama dari VPS. OFF menghentikan entry baru.",10,muted,false))
+        parent.addView(holder,marginParams())
+        return sw
     }
     private fun numericField(hintText:String,defaultText:String,decimal:Boolean=true)=EditText(this).apply{
         hint=hintText;setHintTextColor(muted);setTextColor(white);setSingleLine(true);setText(defaultText)
@@ -276,7 +357,7 @@ class MainActivity : Activity() {
     private fun enterPip(){if(Build.VERSION.SDK_INT>=26)try{enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16,9)).build())}catch(e:Exception){alert("PiP",e.message?:"Tidak didukung")}}
     private fun section(s:String)=label(s,14,blue,true).apply{setPadding(4,18,4,8)}
     private fun label(s:String,size:Int,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=size.toFloat();setTextColor(color);if(bold)setTypeface(null,android.graphics.Typeface.BOLD);setPadding(2,5,2,5)}
-    private fun card(parent:LinearLayout,child:View){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,14,16,14);setBackgroundColor(panel)};box.addView(child);parent.addView(box,marginParams())}
+    private fun card(parent:LinearLayout,child:View){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,14,16,14);background=GradientDrawable().apply{setColor(panel);cornerRadius=20f;setStroke(1,Color.argb(45,140,175,215))};elevation=3f};box.addView(child);parent.addView(box,marginParams())}
     private fun addButton(parent:LinearLayout,text:String,color:Int,action:()->Unit){val b=Button(this).apply{this.text=text;setTextColor(Color.BLACK);setBackgroundColor(color);isAllCaps=false;textSize=13f;setOnClickListener{action()}};parent.addView(b,marginParams())}
     private fun marginParams()=LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,5,0,5)}
     private fun alert(t:String,m:String){AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("Tutup",null).show()}

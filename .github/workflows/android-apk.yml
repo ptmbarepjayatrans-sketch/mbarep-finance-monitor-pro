@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "android/**"
+      - "trader-mobile/**"
       - ".github/workflows/android-apk.yml"
 concurrency:
   group: smart-money-voice-android-build-v9
@@ -13,6 +14,7 @@ permissions:
   actions: read
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -107,3 +109,35 @@ jobs:
       - name: Remove temporary release signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/mbarep-release.jks" "$RUNNER_TEMP/mbarep-source.p12"
+
+  build-trader:
+    if: github.ref == 'refs/heads/mt5-trader-mobile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mt5-trader-mobile
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Mitra Abadi Trader APK
+        run: gradle --no-daemon -p trader-mobile :app:assembleDebug
+      - name: Verify APK
+        run: |
+          APK=trader-mobile/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "id.biz.mitraabadi.trader"
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mitra-abadi-trader-debug-apk
+          path: trader-mobile/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

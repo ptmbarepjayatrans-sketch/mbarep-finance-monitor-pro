@@ -6,8 +6,8 @@ android {
         applicationId = "id.biz.mitraabadi.trader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.2.2"
+        versionCode = 11
+        versionName = "1.3.0"
     }
     buildTypes {
         getByName("release") {
@@ -21,4 +21,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests.all { it.useJUnit() } }
+}
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }

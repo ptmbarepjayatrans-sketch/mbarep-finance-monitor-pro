@@ -14,9 +14,9 @@ class RiskPolicyTest {
     }
 
     @Test fun riskLimitsStayWithinConfiguredSafetyBounds() {
-        assertNull(RiskPolicy.validate(0.25, 1.0, 10.0, 5, 120))
-        assertNotNull(RiskPolicy.validate(0.60, 1.0, 10.0, 5, 120))
-        assertNotNull(RiskPolicy.validate(0.25, 1.2, 10.0, 5, 120))
-        assertNotNull(RiskPolicy.validate(0.25, 1.0, 10.0, 6, 120))
+        assertNull(RiskPolicy.validate(0.25, 1.0, 10.0, 5))
+        assertNotNull(RiskPolicy.validate(0.60, 1.0, 10.0, 5))
+        assertNotNull(RiskPolicy.validate(0.25, 1.2, 10.0, 5))
+        assertNotNull(RiskPolicy.validate(0.25, 1.0, 10.0, 6))
     }
 }

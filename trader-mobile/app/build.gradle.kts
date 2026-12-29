@@ -6,8 +6,15 @@ android {
         applicationId = "id.biz.mitraabadi.trader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
+    }
+    buildTypes {
+        getByName("release") {
+            // Direct-install signing for this owner-distributed APK; not a Play Store signing identity.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

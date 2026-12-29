@@ -30,12 +30,15 @@ object SecretStore {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
             .putString("config", Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)).apply()
     }
-    fun loadConfig(context: Context): ApiConfig? = try {
-        val raw = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("config", null) ?: return null
-        val packed = Base64.decode(raw, Base64.NO_WRAP); val iv = packed.copyOfRange(0, 12)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
-        val obj = JSONObject(String(cipher.doFinal(packed.copyOfRange(12, packed.size))))
-        ApiConfig(obj.getString("url"), obj.getString("token"))
-    } catch (_: Exception) { null }
+    fun loadConfig(context: Context): ApiConfig? {
+        return try {
+            val raw = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("config", null) ?: return null
+            val packed = Base64.decode(raw, Base64.NO_WRAP)
+            val iv = packed.copyOfRange(0, 12)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
+            val obj = JSONObject(String(cipher.doFinal(packed.copyOfRange(12, packed.size))))
+            ApiConfig(obj.getString("url"), obj.getString("token"))
+        } catch (_: Exception) { null }
+    }
 }

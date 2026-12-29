@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -236,6 +239,7 @@ class MainActivity : Activity() {
         addButton(body,"ORDER BUY / SELL XAUUSDc",green) { showOrderDialog() }
         addButton(body,"KELOLA TIKET: CLOSE / MODIFY / CANCEL",amber) { showManageDialog() }
         addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
+        addButton(body,"EKSPOR RIWAYAT KE CSV",green) { exportHistoryCsv() }
         addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
         val settingsAnchor=section("PARAMETER RISIKO AKTIF DI VPS")
         body.addView(settingsAnchor)
@@ -631,6 +635,29 @@ class MainActivity : Activity() {
         val cached=try{localDb.loadDeals()}catch(_:Exception){org.json.JSONArray()}
         runOnUiThread{alert("RIWAYAT • CACHE LOKAL",if(cached.length()>0)"Koneksi bridge gagal (${e.message?: "offline"}). Menampilkan riwayat terakhir yang tersimpan di perangkat.\n\n"+cached.toString(2) else "Bridge offline dan belum ada riwayat tersimpan.")}
     }}}
+    private fun exportHistoryCsv(){
+        if(Build.VERSION.SDK_INT<29){alert("Ekspor CSV","Ekspor otomatis ke folder Download membutuhkan Android 10 atau lebih baru.");return}
+        io.execute{try{
+            val response=ApiClient.request(this,"/v1/history")
+            val deals=response.optJSONArray("deals")?:org.json.JSONArray()
+            localDb.saveDeals(deals)
+            val csv=CsvExporter.encode(deals)
+            val fileName="Mitra_Abadi_Trade_History_"+java.text.SimpleDateFormat("yyyyMMdd_HHmmss",java.util.Locale.US).format(java.util.Date())+".csv"
+            val values=ContentValues().apply{
+                put(MediaStore.MediaColumns.DISPLAY_NAME,fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE,"text/csv")
+                put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Mitra Abadi Trader")
+                put(MediaStore.MediaColumns.IS_PENDING,1)
+            }
+            val uri=contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)?:throw IllegalStateException("Android tidak dapat membuat file CSV")
+            try{
+                contentResolver.openOutputStream(uri)?.use{it.write(csv.toByteArray(Charsets.UTF_8))}?:throw IllegalStateException("File CSV tidak dapat ditulis")
+                val done=ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)}
+                contentResolver.update(uri,done,null,null)
+            }catch(e:Exception){contentResolver.delete(uri,null,null);throw e}
+            runOnUiThread{alert("EKSPOR BERHASIL","${deals.length()} transaksi disimpan ke Download/Mitra Abadi Trader/\\n$fileName")}
+        }catch(e:Exception){runOnUiThread{alert("EKSPOR GAGAL",e.message?:"Riwayat tidak tersedia")}}}
+    }
     private fun loadAudit(){io.execute{try{val h=ApiClient.request(this,"/v1/audit");runOnUiThread{alert("AUDIT KONTROL",h.optJSONArray("events")?.toString(2)?:"Belum ada aktivitas.")}}catch(e:Exception){runOnUiThread{alert("Audit",e.message?:"Bridge offline")}}}}
     private fun enableOverlay(){
         if(!Settings.canDrawOverlays(this)){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}

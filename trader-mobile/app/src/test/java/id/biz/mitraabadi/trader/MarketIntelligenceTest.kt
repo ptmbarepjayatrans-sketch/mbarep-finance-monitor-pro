@@ -1,0 +1,30 @@
+package id.biz.mitraabadi.trader
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class MarketIntelligenceTest {
+    @Test fun rejectsInsufficientCandles() {
+        val candles = (0 until 40).map { MarketIntelligence.Candle(10.0, 11.0, 9.0, 10.0) }
+        assertNull(MarketIntelligence.analyze("M15", candles))
+    }
+    @Test fun detectsStrongRisingStructure() {
+        val candles = (0 until 80).map { i -> val close=100.0+i*0.8
+            MarketIntelligence.Candle(close-0.2,close+0.5,close-0.5,close) }
+        val report=MarketIntelligence.analyze("H1",candles)
+        assertNotNull(report); assertEquals(MarketIntelligence.Bias.BULLISH,report!!.bias)
+        assertTrue(report.ema20>report.ema50); assertTrue(report.rsi14>55.0)
+    }
+    @Test fun detectsFallingStructure() {
+        val candles = (0 until 80).map { i -> val close=200.0-i*0.8
+            MarketIntelligence.Candle(close+0.2,close+0.5,close-0.5,close) }
+        val report=MarketIntelligence.analyze("H4",candles)
+        assertNotNull(report); assertEquals(MarketIntelligence.Bias.BEARISH,report!!.bias)
+        assertTrue(report.ema20<report.ema50); assertTrue(report.rsi14<45.0)
+    }
+    @Test fun rejectsInvalidOhlc() {
+        val candles = (0 until 60).map { i -> if(i==59) MarketIntelligence.Candle(10.0,8.0,9.0,10.0)
+            else MarketIntelligence.Candle(10.0,11.0,9.0,10.0) }
+        assertNull(MarketIntelligence.analyze("M1",candles))
+    }
+}

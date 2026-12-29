@@ -724,11 +724,14 @@ class MainActivity : Activity() {
             lastAiLatencyMs=android.os.SystemClock.elapsedRealtime()-aiStarted
             apiRequestCount.incrementAndGet()
             val answer=result.optString("analysis","AI tidak mengembalikan analisis.")
+            val action=result.optString("action","HOLD").uppercase()
+            val confidence=result.optInt("confidence",0)
+            val reason=result.optString("reason","Belum ada alasan keputusan.")
             if(!result.optBoolean("available",false))throw IllegalStateException(result.optString("detail",result.optString("error","Analisis AI belum tersedia")))
             localDb.saveAi(result)
             runOnUiThread{
                 aiRequestInFlight=false
-                aiText.text="MULTI-AI • ${result.optString("provider","AI failover")} • ${result.optString("model","model")}\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}"
+                aiText.text="MULTI-AI • ${result.optString("provider","AI failover")} • ${result.optString("model","model")}\nKEPUTUSAN VPS: $action • Confidence $confidence%\nAlasan: $reason\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}"
                 trafficText.text="Request API terukur: ${apiRequestCount.get()} • Latensi dashboard: ${lastApiLatencyMs} ms • Latensi AI: ${lastAiLatencyMs} ms"
             }
         }catch(e:Exception){runOnUiThread{

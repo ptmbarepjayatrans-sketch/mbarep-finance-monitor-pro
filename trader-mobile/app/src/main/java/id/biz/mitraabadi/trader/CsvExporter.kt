@@ -18,6 +18,6 @@ object CsvExporter {
 
     internal fun escape(value: String): String {
         val escaped = value.replace("\"", "\"\"")
-        return if (escaped.any { it == ',' || it == '"' || it == '\\n' || it == '\\r' }) "\"$escaped\"" else escaped
+        return if (escaped.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"$escaped\"" else escaped
     }
 }

@@ -7,7 +7,7 @@ import org.junit.Test
 
 class CsvExporterTest {
     @Test fun quotesCommasQuotesAndNewlines(){
-        val value=CsvExporter.escape("gold, \"XAUUSDc\"\\nclose")
+        val value=CsvExporter.escape("gold, \"XAUUSDc\"\nclose")
         assertTrue(value.startsWith("\""))
         assertTrue(value.endsWith("\""))
         assertTrue(value.contains("\"\"XAUUSDc\"\""))

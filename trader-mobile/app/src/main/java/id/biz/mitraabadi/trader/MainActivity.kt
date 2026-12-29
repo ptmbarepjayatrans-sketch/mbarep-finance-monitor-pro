@@ -21,6 +21,11 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var dataText: TextView
     private lateinit var riskText: TextView
+    private lateinit var riskInput: EditText
+    private lateinit var maxRiskInput: EditText
+    private lateinit var dailyInput: EditText
+    private lateinit var maxPosInput: EditText
+    private lateinit var maxSpreadInput: EditText
     private lateinit var logText: TextView
     private lateinit var urlInput: EditText
     private lateinit var codeInput: EditText
@@ -65,6 +70,15 @@ class MainActivity : Activity() {
         addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
         body.addView(section("PARAMETER RISIKO AKTIF DI VPS"))
         riskText=label("Memuat parameter risiko...",13,white,false);card(body,riskText)
+        riskInput=numericField("Risk per transaksi (%)","0.25")
+        maxRiskInput=numericField("Batas total risiko (%)","1.0")
+        dailyInput=numericField("Batas rugi harian (%)","10")
+        maxPosInput=numericField("Maksimum posisi (1–2)","1",false)
+        maxSpreadInput=numericField("Batas spread (50–200 points)","120",false)
+        body.addView(riskInput,marginParams());body.addView(maxRiskInput,marginParams())
+        body.addView(dailyInput,marginParams());body.addView(maxPosInput,marginParams())
+        body.addView(maxSpreadInput,marginParams())
+        addButton(body,"SIMPAN PARAMETER RISIKO",amber) { saveRiskSettings() }
         addButton(body,"AKTIFKAN ROBOT MELAYANG",green) { enableOverlay() }
         addButton(body,"GAMBAR-DALAM-GAMBAR",amber) { enterPip() }
         body.addView(section("PAIRING VPS"))
@@ -101,9 +115,40 @@ class MainActivity : Activity() {
                     "\nMaks. posisi: " + risk.optInt("maxPositions",0) +
                     "\nMaks. spread: " + risk.optInt("maxSpread",0) + " points"
                     else "Parameter risiko belum tersedia dari VPS."
+                if(risk!=null){
+                    if(!riskInput.hasFocus())riskInput.setText(risk.opt("riskPct").toString())
+                    if(!maxRiskInput.hasFocus())maxRiskInput.setText(risk.opt("maxRiskPct").toString())
+                    if(!dailyInput.hasFocus())dailyInput.setText(risk.opt("dailyStopPct").toString())
+                    if(!maxPosInput.hasFocus())maxPosInput.setText(risk.opt("maxPositions").toString())
+                    if(!maxSpreadInput.hasFocus())maxSpreadInput.setText(risk.opt("maxSpread").toString())
+                }
                 logText.text="VPS: ${s.optString("vps","—")}\nMT5: ${s.optString("mt5","—")}\nBroker: ${s.optString("broker","—")}\nEA: ${s.optString("ea","—")}\nAlgo Trading MT5: ${if(s.optBoolean("algoTrading"))"Diizinkan" else "Tidak diizinkan"}\nRisk guard: ${if(s.optBoolean("dailyLossLocked"))"TERKUNCI" else "Status normal / menunggu"}\nUpdate: ${s.optString("updatedAt","—")}"
             }
         } catch(e:Exception){runOnUiThread{statusText.text="● OFFLINE • ${e.message}";statusText.setTextColor(red);logText.text="Tidak ada data live. Data contoh tidak ditampilkan."}} }
+    }
+    private fun numericField(hintText:String,defaultText:String,decimal:Boolean=true)=EditText(this).apply{
+        hint=hintText;setHintTextColor(muted);setTextColor(white);setSingleLine(true);setText(defaultText)
+        inputType=android.text.InputType.TYPE_CLASS_NUMBER or (if(decimal) android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL else 0)
+        setPadding(14,12,14,12);setBackgroundColor(panel)
+    }
+    private fun saveRiskSettings(){
+        try{
+            val r=riskInput.text.toString().toDouble()
+            val m=maxRiskInput.text.toString().toDouble()
+            val d=dailyInput.text.toString().toDouble()
+            val n=maxPosInput.text.toString().toInt()
+            val s=maxSpreadInput.text.toString().toInt()
+            if(r !in 0.05..0.5 || m<r || m>1.0 || d !in 1.0..10.0 || n !in 1..2 || s !in 50..200){
+                alert("Nilai di luar batas aman","Risk 0,05–0,50%; total risiko maksimal 1%; daily stop 1–10%; posisi 1–2; spread 50–200 points.");return
+            }
+            AlertDialog.Builder(this).setTitle("Konfirmasi perubahan risiko")
+                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi, spread "+s+" points? Perubahan diterapkan oleh EA saat tick berikutnya.")
+                .setNegativeButton("Batal",null).setPositiveButton("Terapkan"){_,_->io.execute{try{
+                    val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("maxSpread",s).put("confirm",true)
+                    ApiClient.request(this,"/v1/settings","POST",body)
+                    runOnUiThread{Toast.makeText(this,"Pengaturan diterima; menunggu sinkronisasi VPS",Toast.LENGTH_LONG).show();refresh()}
+                }catch(e:Exception){runOnUiThread{alert("Gagal menyimpan",e.message?:"API tidak tersedia")}}}}.show()
+        }catch(e:Exception){alert("Periksa input","Semua parameter harus berupa angka yang valid.")}
     }
     private fun fmt(o:JSONObject,k:String)=if(o.has(k)&&!o.isNull(k)) o.opt(k).toString() else "—"
     private fun confirmControl(name:String,enabled:Boolean){

@@ -26,6 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import java.util.Locale
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 
 class AdvancedAnalyticsActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
@@ -50,6 +55,10 @@ private fun TraderAnalyticsScreen(summary:PerformanceSummary,ai:String,onBack:()
             LazyColumn(contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                 item{
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()){
+                        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.trader_orbit))
+                        val progress by animateLottieCompositionAsState(composition,iterations=LottieConstants.IterateForever,speed=0.7f)
+                        LottieAnimation(composition=composition,progress={progress},modifier=Modifier.size(68.dp))
+                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)){
                             Text("MITRA ABADI • TRADER",fontSize=11.sp,color=gold,fontWeight=FontWeight.Bold)
                             Text("Performance Intelligence",fontSize=26.sp,color=Color.White,fontWeight=FontWeight.ExtraBold)

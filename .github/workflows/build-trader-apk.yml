@@ -21,6 +21,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Run unit tests
+        run: gradle --no-daemon -p trader-mobile :app:testReleaseUnitTest
       - name: Build Android APK
         run: gradle --no-daemon -p trader-mobile :app:assembleRelease
       - name: Verify APK

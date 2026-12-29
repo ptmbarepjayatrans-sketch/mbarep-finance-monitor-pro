@@ -458,7 +458,7 @@ class MainActivity : Activity() {
         val bearish=reports.count{it.bias==MarketIntelligence.Bias.BEARISH}
         val neutral=reports.size-aligned-bearish
         val lines=reports.joinToString("\n"){r->
-            "${r.timeframe}: ${r.bias.label} • EMA20/50 ${r.ema20.format2()}/${r.ema50.format2()} • RSI ${r.rsi14.format1()} • ATR ${r.atr14.format2()} • ${r.momentum.label}"
+            "${r.timeframe}: ${r.bias.label} • keyakinan indikator ${r.confidence}%\nEMA20/50 ${r.ema20.format2()}/${r.ema50.format2()} • RSI14 ${r.rsi14.format1()} • ATR14 ${r.atr14.format2()}\nMACD ${r.macd.format3()} / signal ${r.macdSignal.format3()} • Support ${r.support.format2()} • Resistance ${r.resistance.format2()} • Momentum ${r.momentum.label}"
         }
         val consensus=when{
             aligned>bearish && aligned>=reports.size*0.67 -> "KONFLUENSI NAIK"
@@ -469,6 +469,7 @@ class MainActivity : Activity() {
     }
     private fun Double.format2()=String.format(java.util.Locale.US,"%.2f",this)
     private fun Double.format1()=String.format(java.util.Locale.US,"%.1f",this)
+    private fun Double.format3()=String.format(java.util.Locale.US,"%.3f",this)
     private fun updatePositionsTable(account:JSONObject){
         positionsTable.removeAllViews()
         val head=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}

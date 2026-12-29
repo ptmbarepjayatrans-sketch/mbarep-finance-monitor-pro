@@ -407,12 +407,12 @@ class MainActivity : Activity() {
                     val bid=market.optDouble("bid",0.0)
                     val ask=market.optDouble("ask",0.0)
                     marketText.text="BID   "+bid+"\nASK   "+ask+
-                        "\nSPREAD   "+spread+" points\nGUARD   safe cap "+guardLimit+" points • EA v1.26 adaptive belum diverifikasi"+
+                        "\nSPREAD   "+spread+" points\nGUARD   adaptive • median spread + ATR cost"+
                         "\nUsia quote   "+market.optString("tickAgeSeconds","—")+" detik"
-                    candleInfo.text="Timeframe $selectedTimeframe • Spread cap $guardLimit pts • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
+                    candleInfo.text="Timeframe $selectedTimeframe • Spread guard adaptif • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
                     refreshCandleChart()
                     analysisText.text=when(market.optString("entryBlockReason","UNKNOWN")){
-                        "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • SPREAD MELEBIHI BATAS AKTIF\nSpread "+spread+" points melewati batas aman "+guardLimit+" points. Robot menunggu spread kembali normal."
+                        "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • BIAYA SPREAD TIDAK LAYAK\nSpread saat ini tidak lolos evaluasi median historis dan biaya terhadap ATR. Robot menunggu kondisi normal."
                         "ALGO_TRADING_DISABLED" -> "ENTRY DITAHAN • ALGO TRADING MT5 OFF\nIzin trading otomatis terminal belum aktif."
                         "MT5_DISCONNECTED" -> "ENTRY DITAHAN • MT5 TERPUTUS\nMenunggu koneksi terminal pulih."
                         "NO_FRESH_QUOTE" -> "ENTRY DITAHAN • QUOTE TIDAK FRESH\nMenunggu tick harga terbaru."
@@ -432,7 +432,7 @@ class MainActivity : Activity() {
                     "\nBatas risk: " + risk.optDouble("maxRiskPct",0.0) + "%" +
                     "\nDaily stop: " + risk.optDouble("dailyStopPct",0.0) + "%" +
                     "\nMaks. posisi: " + risk.optInt("maxPositions",0) +
-                    "\nSpread guard: safe cap " + risk.optInt("maxSpread",120) + " points • adaptive EA v1.26 belum diverifikasi"
+                    "\nSpread guard: adaptif berdasarkan median historis dan biaya terhadap ATR; tanpa angka cap tetap."
                     else "Parameter risiko belum tersedia dari VPS."
                 if(risk!=null){
                     if(!riskInput.hasFocus())riskInput.setText(risk.opt("riskPct").toString())
@@ -476,9 +476,9 @@ class MainActivity : Activity() {
             val invalid=RiskPolicy.validate(r,m,d,n)
             if(invalid!=null){alert("Nilai di luar batas aman",invalid);return}
             AlertDialog.Builder(this).setTitle("Konfirmasi perubahan risiko")
-                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5), batas spread konservatif 120 points sampai EA v1.26 terverifikasi aktif? Batas ini mencegah EA lama menerima spread terlalu lebar.")
+                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5). Spread akan dinilai otomatis berdasarkan median historis dan biaya terhadap ATR.")
                 .setNegativeButton("Batal",null).setPositiveButton("Terapkan"){_,_->io.execute{try{
-                    val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("maxSpread",120).put("confirm",true)
+                    val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("confirm",true)
                     ApiClient.request(this,"/v1/settings","POST",body)
                     runOnUiThread{Toast.makeText(this,"Pengaturan diterima; menunggu sinkronisasi VPS",Toast.LENGTH_LONG).show();refresh()}
                 }catch(e:Exception){runOnUiThread{alert("Gagal menyimpan",e.message?:"API tidak tersedia")}}}}.show()
@@ -513,9 +513,6 @@ class MainActivity : Activity() {
         if(!currentStatus.optBoolean("connected",false)||currentStatus.optBoolean("stale",true)){alert("ORDER DITAHAN","Data MT5 belum live atau koneksi tidak sehat. Tunggu data akun dan harga terbaru.");return}
         if(currentStatus.optBoolean("dailyLossLocked",false)){alert("DAILY STOP AKTIF","Batas rugi harian sudah tercapai. Order manual ditolak.");return}
         val market=currentStatus.optJSONObject("market")?:JSONObject()
-        val spread=market.optDouble("spreadPoints",Double.POSITIVE_INFINITY)
-        val spreadLimit=market.optInt("maxSpreadPoints",120)
-        if(!spread.isFinite()||spread>spreadLimit){alert("SPREAD TERLALU TINGGI","Spread saat ini ${spread.toInt()} points, batas aman ${spreadLimit} points. Order ditahan.");return}
         val openCount=currentAccount.optJSONArray("positions")?.length()?:0
         if(!RiskPolicy.canOpenMore(openCount,5)){alert("BATAS POSISI TERCAPAI","Maksimum 5 posisi aktif. Tutup posisi sebelum membuka yang baru.");return}
         if(!currentStatus.optBoolean("connected")||currentStatus.optBoolean("stale")||!currentStatus.optBoolean("controlsReady")){

@@ -25,11 +25,11 @@ object ApiClient {
             return JSONObject(raw).getString("token")
         } finally { conn.disconnect() }
     }
-    fun request(context: Context, path: String, method: String = "GET", body: JSONObject? = null): JSONObject {
+    fun request(context: Context, path: String, method: String = "GET", body: JSONObject? = null, timeoutMs: Int = 7000): JSONObject {
         val cfg = SecretStore.loadConfig(context) ?: throw IllegalStateException("Aplikasi belum dipasangkan")
         require(cfg.baseUrl.startsWith("https://")) { "Alamat API wajib HTTPS" }
         val conn = (URL(cfg.baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method; connectTimeout = 7000; readTimeout = 7000
+            requestMethod = method; connectTimeout = 7000; readTimeout = timeoutMs.coerceIn(7000, 120000)
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) MitraAbadiTrader/1.0")
             setRequestProperty("Authorization", "Bearer ${cfg.token}")

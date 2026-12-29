@@ -8,7 +8,7 @@ import java.net.URL
 data class ApiConfig(val baseUrl: String, val token: String)
 
 object ApiClient {
-    private const val DEFAULT_URL = "https://mitra-abadi-mt5-mobile-api.ptmbarepjayatrans.workers.dev"
+    private const val DEFAULT_URL = "https://trader-api.mitraabadi.biz.id"
     fun defaultUrl() = DEFAULT_URL
     fun pair(baseUrl: String, code: String): String {
         require(baseUrl.trim().startsWith("https://")) { "Alamat API wajib HTTPS" }

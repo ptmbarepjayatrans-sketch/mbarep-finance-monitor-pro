@@ -438,7 +438,7 @@ class MainActivity : Activity() {
                     "\nBatas total risiko: " + risk.optDouble("maxRiskPct",0.0) + "%" +
                     "\nAI DAILY STOP: " + aiDailyStop + "% • " + (if(aiRiskFresh)"LIVE" else "FALLBACK") +
                     "\nAlasan AI: " + aiDailyReason +
-                    "\nBatas keras harian: " + risk.optDouble("dailyStopPct",10.0) + "% (maksimal 15%)" +
+                    "\nBatas keras harian: " + 15.0 + "% (batas keras; AI mengatur batas aktif)" +
                     "\nMaks. posisi: " + risk.optInt("maxPositions",0) +
                     "\nSpread: AI menilai biaya transaksi, ATR, volatilitas, dan peluang bersih tanpa batas angka manual."
                     else "Parameter risiko belum tersedia dari VPS."
@@ -478,7 +478,7 @@ class MainActivity : Activity() {
         try{
             val r=riskInput.text.toString().toDouble()
             val m=maxRiskInput.text.toString().toDouble()
-            val d=currentStatus.optJSONObject("risk")?.optDouble("dailyStopPct",10.0) ?: 10.0
+            val d=15.0 // fixed hard ceiling; active daily stop is AI-managed
             val n=maxPosInput.text.toString().toInt()
             val invalid=RiskPolicy.validate(r,m,d,n)
             if(invalid!=null){alert("Nilai di luar batas aman",invalid);return}

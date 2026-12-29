@@ -629,7 +629,7 @@ class MainActivity : Activity() {
     private fun updatePerformance(deals:org.json.JSONArray){
         val p=PerformanceAnalytics.calculate(deals)
         val f=java.util.Locale.US
-        performanceText.text="Trade tertutup: ${p.tradeCount}   •   Menang: ${p.wins}   •   Kalah: ${p.losses}\nWin rate: ${String.format(f,\"%.1f\",p.winRate)}%   •   Profit factor: ${String.format(f,\"%.2f\",p.profitFactor)}\nNet P/L: ${String.format(f,\"%.2f\",p.netProfit)}   •   Max drawdown: ${String.format(f,\"%.2f\",p.maxDrawdown)}\nExpectancy/trade: ${String.format(f,\"%.2f\",p.expectancy)}"
+        performanceText.text="Trade tertutup: ${p.tradeCount}   •   Menang: ${p.wins}   •   Kalah: ${p.losses}\nWin rate: ${String.format(f,"%.1f",p.winRate)}%   •   Profit factor: ${String.format(f,"%.2f",p.profitFactor)}\nNet P/L: ${String.format(f,"%.2f",p.netProfit)}   •   Max drawdown: ${String.format(f,"%.2f",p.maxDrawdown)}\nExpectancy/trade: ${String.format(f,"%.2f",p.expectancy)}"
         performanceChart.setCurve(p.equityCurve)
     }
     private fun restoreCachedAi() {

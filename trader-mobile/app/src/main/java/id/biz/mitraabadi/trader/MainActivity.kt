@@ -39,6 +39,9 @@ private class CandleChartView(context:android.content.Context):View(context){
     private val text=android.graphics.Paint(3).apply{color=Color.rgb(165,184,207);textSize=22f}
     private val timeText=android.graphics.Paint(3).apply{color=Color.rgb(125,148,176);textSize=17f}
     private val priceLine=android.graphics.Paint(3).apply{color=Color.argb(190,73,170,255);strokeWidth=1.5f;pathEffect=android.graphics.DashPathEffect(floatArrayOf(8f,6f),0f)}
+    private val ema20Paint=android.graphics.Paint(3).apply{color=Color.rgb(255,194,77);strokeWidth=2.5f;style=android.graphics.Paint.Style.STROKE;strokeCap=android.graphics.Paint.Cap.ROUND;strokeJoin=android.graphics.Paint.Join.ROUND}
+    private val ema50Paint=android.graphics.Paint(3).apply{color=Color.rgb(82,173,255);strokeWidth=2.5f;style=android.graphics.Paint.Style.STROKE;strokeCap=android.graphics.Paint.Cap.ROUND;strokeJoin=android.graphics.Paint.Join.ROUND}
+    private val bollingerPaint=android.graphics.Paint(3).apply{color=Color.rgb(185,132,255);strokeWidth=1.6f;style=android.graphics.Paint.Style.STROKE;pathEffect=android.graphics.DashPathEffect(floatArrayOf(6f,5f),0f)}
     private val crosshair=android.graphics.Paint(3).apply{color=Color.argb(210,255,194,77);strokeWidth=1.4f;pathEffect=android.graphics.DashPathEffect(floatArrayOf(5f,5f),0f)}
     private val up=Color.rgb(45,210,154); private val down=Color.rgb(246,103,126)
     private val scaleDetector=android.view.ScaleGestureDetector(context,object:android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
@@ -75,6 +78,27 @@ private class CandleChartView(context:android.content.Context):View(context){
         if(crosshairIndex !in bars.indices)crosshairIndex=-1
         animate().cancel();alpha=0.72f;animate().alpha(1f).setDuration(360).start();invalidate()
     }
+    private fun emaSeries(period:Int):DoubleArray{
+        val values=DoubleArray(bars.size){Double.NaN}
+        if(bars.size<period)return values
+        val k=2.0/(period+1.0)
+        var ema=(0 until period).map{bars[it].close}.average()
+        values[period-1]=ema
+        for(i in period until bars.size){ema=bars[i].close*k+ema*(1.0-k);values[i]=ema}
+        return values
+    }
+    private fun bollingerSeries(period:Int,multiplier:Double,upper:Boolean):DoubleArray{
+        val values=DoubleArray(bars.size){Double.NaN}
+        if(bars.size<period)return values
+        for(i in period-1 until bars.size){
+            val sample=(i-period+1..i).map{bars[it].close}
+            val mean=sample.average()
+            val variance=sample.sumOf{(it-mean)*(it-mean)}/sample.size
+            val width=kotlin.math.sqrt(variance)*multiplier
+            values[i]=mean+(if(upper)width else -width)
+        }
+        return values
+    }
     override fun onTouchEvent(event:android.view.MotionEvent):Boolean{
         scaleDetector.onTouchEvent(event);gestureDetector.onTouchEvent(event)
         if(event.actionMasked==android.view.MotionEvent.ACTION_UP){performClick()}
@@ -88,7 +112,12 @@ private class CandleChartView(context:android.content.Context):View(context){
         val end=(bars.size-scrollBack).coerceIn(1,bars.size)
         val first=(end-visibleBars).coerceAtLeast(0)
         val shown=bars.subList(first,end)
-        val low=shown.minOf{it.low};val high=shown.maxOf{it.high};val range=(high-low).coerceAtLeast(0.00001)
+        val ema20=emaSeries(20);val ema50=emaSeries(50)
+        val bbUpper=bollingerSeries(20,2.0,true);val bbLower=bollingerSeries(20,2.0,false)
+        val overlayValues=(first until end).flatMap{idx->listOf(ema20[idx],ema50[idx],bbUpper[idx],bbLower[idx])}.filter{it.isFinite()}
+        val low=minOf(shown.minOf{it.low},overlayValues.minOrNull()?:shown.minOf{it.low})
+        val high=maxOf(shown.maxOf{it.high},overlayValues.maxOrNull()?:shown.maxOf{it.high})
+        val range=(high-low).coerceAtLeast(0.00001)
         fun y(v:Double)=b-((v-low)/range).toFloat()*(b-t)
         for(i in 0..4){val yy=t+(b-t)*i/4f;canvas.drawLine(l,yy,r,yy,grid);val v=high-(range*i/4.0);canvas.drawText(String.format(java.util.Locale.US,"%.2f",v),4f,yy+7f,text)}
         val slot=(r-l)/shown.size.coerceAtLeast(1);val cw=(slot*0.58f).coerceAtLeast(3f)
@@ -98,6 +127,20 @@ private class CandleChartView(context:android.content.Context):View(context){
             val top=minOf(y(c.open),y(c.close));val bottom=maxOf(y(c.open),y(c.close))
             canvas.drawRect(x-cw/2,top,x+cw/2,maxOf(top+3f,bottom),body)
         }
+        fun drawOverlay(values:DoubleArray,paint:android.graphics.Paint){
+            val path=android.graphics.Path();var started=false
+            for(idx in first until end){
+                val value=values[idx]
+                if(value.isFinite()){
+                    val x=l+slot*(idx-first+0.5f);val yy=y(value)
+                    if(!started){path.moveTo(x,yy);started=true}else path.lineTo(x,yy)
+                }else started=false
+            }
+            canvas.drawPath(path,paint)
+        }
+        drawOverlay(bbUpper,bollingerPaint);drawOverlay(bbLower,bollingerPaint)
+        drawOverlay(ema50,ema50Paint);drawOverlay(ema20,ema20Paint)
+        canvas.drawText("EMA20 • EMA50 • BB20",r-220f,t+16f,timeText)
         val last=shown.last();val lastY=y(last.close)
         canvas.drawLine(l,lastY,r,lastY,priceLine)
         canvas.drawText(String.format(java.util.Locale.US,"%.2f",last.close),l+5f,(lastY-7f).coerceAtLeast(t+18f),text)

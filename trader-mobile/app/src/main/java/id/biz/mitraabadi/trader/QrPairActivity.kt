@@ -18,7 +18,9 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
-import com.google.mlkit.vision.barcode.common.BarcodeScanner
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -30,6 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class QrPairActivity:ComponentActivity(){
     private lateinit var preview:PreviewView
     private lateinit var scanner:BarcodeScanner
+    private lateinit var cameraPermissionLauncher:ActivityResultLauncher<String>
     private val executor=Executors.newSingleThreadExecutor()
     private val finished=AtomicBoolean(false)
     private var cameraProvider:ProcessCameraProvider?=null
@@ -44,9 +47,10 @@ class QrPairActivity:ComponentActivity(){
         val hint=TextView(this).apply{text="Arahkan kamera ke QR pairing Mitra Abadi. Kode hanya dibaca di perangkat ini.";textSize=14f;setTextColor(Color.WHITE);gravity=Gravity.CENTER;setPadding(18,16,18,16);background=GradientDrawable().apply{cornerRadius=22f;setColor(0xDD10243B.toInt())}}
         root.addView(hint,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{leftMargin=18;rightMargin=18;bottomMargin=28})
         setContentView(root)
+        cameraPermissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)startCamera() else {Toast.makeText(this,"Izin kamera diperlukan untuk scan QR.",Toast.LENGTH_LONG).show();finish()}}
         val options=BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner=BarcodeScanning.getClient(options)
-        if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)startCamera() else requestPermissions(arrayOf(Manifest.permission.CAMERA),81)
+        if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)startCamera() else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
     private fun startCamera(){
         val future=ProcessCameraProvider.getInstance(this)
@@ -71,10 +75,6 @@ class QrPairActivity:ComponentActivity(){
                 provider.unbindAll();provider.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,previewUseCase,analysis)
             }catch(e:Exception){runOnUiThread{Toast.makeText(this,"Kamera tidak dapat dibuka: ${e.message}",Toast.LENGTH_LONG).show();finish()}}
         },ContextCompat.getMainExecutor(this))
-    }
-    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
-        if(requestCode==81&&grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)startCamera() else {Toast.makeText(this,"Izin kamera diperlukan untuk scan QR.",Toast.LENGTH_LONG).show();finish()}
     }
     override fun onDestroy(){cameraProvider?.unbindAll();if(::scanner.isInitialized)scanner.close();executor.shutdown();super.onDestroy()}
 }

@@ -266,6 +266,7 @@ class MainActivity : Activity() {
         performanceChart=PerformanceChartView(this);card(body,performanceChart)
         addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
         addButton(body,"EKSPOR RIWAYAT KE CSV",green) { exportHistoryCsv() }
+        addButton(body,"ANALISIS PERFORMA PREMIUM",amber) { startActivity(Intent(this,AdvancedAnalyticsActivity::class.java)) }
         addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
         val settingsAnchor=section("PARAMETER RISIKO AKTIF DI VPS")
         body.addView(settingsAnchor)

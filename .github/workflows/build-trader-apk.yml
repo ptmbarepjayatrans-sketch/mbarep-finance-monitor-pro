@@ -1,5 +1,10 @@
 name: Build Mitra Abadi Trader APK
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'trader-mobile/**'
+      - '.github/workflows/build-trader-apk.yml'
   push:
     branches: [main]
     paths:

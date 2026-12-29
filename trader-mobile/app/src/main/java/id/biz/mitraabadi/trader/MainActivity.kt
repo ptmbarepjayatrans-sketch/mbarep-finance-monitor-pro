@@ -96,10 +96,12 @@ class MainActivity : Activity() {
         statusText = label("● OFFLINE / DATA BELUM TERSEDIA",12,red,true); header.addView(statusText); root.addView(header)
         val scroll = ScrollView(this); val body = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(12,4,12,30) }
         scroll.addView(body); root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-        body.addView(section("RINGKASAN AKUN"))
+        val overviewAnchor=section("RINGKASAN AKUN")
+        body.addView(overviewAnchor)
         dataText = label("Saldo       —\nEquity      —\nProfit/Loss —\nFree Margin —\nMargin      —\nMargin Level—\n\nBelum ada data live. Pasangkan aplikasi dengan VPS.",15,white,false)
         card(body,dataText)
-        body.addView(section("HARGA LIVE XAUUSDc"))
+        val marketAnchor=section("HARGA LIVE XAUUSDc")
+        body.addView(marketAnchor)
         marketText = label("Menunggu harga bid/ask dari MT5…",13,white,false)
         card(body,marketText)
         priceChart = SparklineView(this)
@@ -111,12 +113,15 @@ class MainActivity : Activity() {
         addButton(body,"REFRESH DATA",blue) { refresh() }
         eaSwitch = addToggle(body,"EA AUTOMATIC ENTRY","ea_enabled",green)
         masterSwitch = addToggle(body,"MASTER TRADING GATE","master_gate_enabled",amber)
+        val tradeAnchor=section("POSISI AKTIF & PENDING ORDER")
+        body.addView(tradeAnchor)
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
         addButton(body,"ORDER BUY / SELL XAUUSDc",green) { showOrderDialog() }
         addButton(body,"KELOLA TIKET: CLOSE / MODIFY / CANCEL",amber) { showManageDialog() }
         addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
         addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
-        body.addView(section("PARAMETER RISIKO AKTIF DI VPS"))
+        val settingsAnchor=section("PARAMETER RISIKO AKTIF DI VPS")
+        body.addView(settingsAnchor)
         riskText=label("Memuat parameter risiko...",13,white,false);card(body,riskText)
         riskInput=numericField("Risk per transaksi (%)","0.25")
         maxRiskInput=numericField("Batas total risiko (%)","1.0")
@@ -145,6 +150,13 @@ class MainActivity : Activity() {
         body.addView(section("STATUS TERAKHIR"))
         logText=label("Belum ada koneksi.",12,muted,false); card(body,logText)
         body.addView(label("Kontrol entry hanya aktif setelah EA mengonfirmasi integrasi. Semua pengaman SL/TP, daily loss, spread, dan margin tetap berlaku. Tombol gerbang aplikasi tidak mengubah sakelar global Algo Trading MT5.",11,amber,false))
+        val nav=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=android.view.Gravity.CENTER; setPadding(6,6,6,6); background=GradientDrawable().apply{setColor(Color.rgb(10,22,39));setStroke(1,Color.argb(65,115,160,205))} }
+        val items=listOf("HOME" to overviewAnchor,"MARKET" to marketAnchor,"TRADE" to tradeAnchor,"SETTING" to settingsAnchor)
+        for((name,target) in items){
+            val item=TextView(this).apply { text=name; textSize=10f; gravity=android.view.Gravity.CENTER; setTextColor(Color.rgb(190,213,235)); typeface=android.graphics.Typeface.DEFAULT_BOLD; setPadding(4,12,4,12); setOnClickListener{scroll.post{scroll.smoothScrollTo(0,target.top)}} }
+            nav.addView(item,LinearLayout.LayoutParams(0,-2,1f))
+        }
+        root.addView(nav,LinearLayout.LayoutParams(-1,-2))
     }
     private fun refresh() {
         if(SecretStore.loadConfig(this)==null){statusText.text="● OFFLINE • BELUM DIPASANGKAN";statusText.setTextColor(red);return}

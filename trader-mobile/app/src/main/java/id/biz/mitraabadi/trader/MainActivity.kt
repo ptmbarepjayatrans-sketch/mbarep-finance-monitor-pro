@@ -545,7 +545,7 @@ class MainActivity : Activity() {
     private fun restoreCachedAi() {
         try {
             val cached = localDb.latestAi() ?: return
-            aiText.text = "TERSIMPAN LOKAL • ${cached.optString(\"provider\", \"AI\")} • ${cached.optString(\"model\", \"model\")}\nWaktu: ${cached.optString(\"generatedAt\", \"—\")}\n\n${cached.optString(\"analysis\", \"Belum ada ringkasan.\")}\n\nData ini adalah hasil terakhir yang tersimpan, bukan analisis live terbaru."
+            aiText.text = "TERSIMPAN LOKAL • ${cached.optString("provider", "AI")} • ${cached.optString("model", "model")}\nWaktu: ${cached.optString("generatedAt", "—")}\n\n${cached.optString("analysis", "Belum ada ringkasan.")}\n\nData ini adalah hasil terakhir yang tersimpan, bukan analisis live terbaru."
         } catch (_: Exception) { /* Keep the live dashboard usable if local cache is unavailable. */ }
     }
     private fun loadAiAnalysis(){
@@ -579,7 +579,7 @@ class MainActivity : Activity() {
         runOnUiThread{alert("RIWAYAT 30 HARI • LIVE & TERSIMPAN",deals.toString(2).ifBlank{"Belum ada riwayat."})}
     }catch(e:Exception){
         val cached=try{localDb.loadDeals()}catch(_:Exception){org.json.JSONArray()}
-        runOnUiThread{alert("RIWAYAT • CACHE LOKAL",if(cached.length()>0)"Koneksi bridge gagal (${e.message?: \"offline\"}). Menampilkan riwayat terakhir yang tersimpan di perangkat.\n\n"+cached.toString(2) else "Bridge offline dan belum ada riwayat tersimpan.")}
+        runOnUiThread{alert("RIWAYAT • CACHE LOKAL",if(cached.length()>0)"Koneksi bridge gagal (${e.message?: "offline"}). Menampilkan riwayat terakhir yang tersimpan di perangkat.\n\n"+cached.toString(2) else "Bridge offline dan belum ada riwayat tersimpan.")}
     }}}
     private fun loadAudit(){io.execute{try{val h=ApiClient.request(this,"/v1/audit");runOnUiThread{alert("AUDIT KONTROL",h.optJSONArray("events")?.toString(2)?:"Belum ada aktivitas.")}}catch(e:Exception){runOnUiThread{alert("Audit",e.message?:"Bridge offline")}}}}
     private fun enableOverlay(){

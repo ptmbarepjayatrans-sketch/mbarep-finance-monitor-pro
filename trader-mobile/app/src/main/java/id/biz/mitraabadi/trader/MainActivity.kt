@@ -101,19 +101,21 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 22, 20, 12) }
         val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-        val logo = TextView(this).apply {
-            text = "MA"; textSize = 22f; setTextColor(Color.WHITE); gravity = android.view.Gravity.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(38,115,220), Color.rgb(26,218,177))).apply { shape = GradientDrawable.OVAL }
-            elevation = 10f
+        val logo = PremiumLogoView(this).apply {
+            contentDescription = "Logo Mitra Abadi Trader"
+            elevation = 12f
         }
         brandRow.addView(logo, LinearLayout.LayoutParams(58,58).apply { rightMargin = 14 })
         val brandTitles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brandTitles.addView(label("MITRA ABADI",22,white,true))
         brandTitles.addView(label("TRADER • MT5 COMMAND CENTER",10,muted,true))
+        brandTitles.addView(label("ULTIMATE EDITION • REAL ACCOUNT",9,amber,true))
         brandRow.addView(brandTitles, LinearLayout.LayoutParams(0,-2,1f))
         header.addView(brandRow)
-        ObjectAnimator.ofFloat(logo, View.ROTATION, -5f, 5f, -5f).apply { duration = 2600; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start() }
+        ObjectAnimator.ofFloat(logo, View.ROTATION, -3f, 3f, -3f).apply { duration = 5200; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start() }
+        ObjectAnimator.ofFloat(logo, View.SCALE_X, 0.96f, 1.04f, 0.96f).apply { duration = 3100; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start() }
+        ObjectAnimator.ofFloat(logo, View.SCALE_Y, 0.96f, 1.04f, 0.96f).apply { duration = 3100; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start() }
+        header.addView(PremiumPulseBanner(this), LinearLayout.LayoutParams(-1,(72*resources.displayMetrics.density).toInt()).apply { topMargin = (12*resources.displayMetrics.density).toInt() })
         header.addView(label("EXNESS REAL • XAUUSDc",11,blue,true))
         statusText = label("● OFFLINE / DATA BELUM TERSEDIA",12,red,true); header.addView(statusText); root.addView(header)
         val scroll = ScrollView(this); val body = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(12,4,12,30) }
@@ -302,9 +304,8 @@ class MainActivity : Activity() {
             val d=dailyInput.text.toString().toDouble()
             val n=maxPosInput.text.toString().toInt()
             val s=maxSpreadInput.text.toString().toInt()
-            if(r !in 0.05..0.5 || m<r || m>1.0 || d !in 1.0..10.0 || n !in 1..5 || s !in 50..200){
-                alert("Nilai di luar batas aman","Risk 0,05–0,50%; total risiko maksimal 1%; daily stop 1–10%; posisi 1–5; spread 50–200 points.");return
-            }
+            val invalid=RiskPolicy.validate(r,m,d,n,s)
+            if(invalid!=null){alert("Nilai di luar batas aman",invalid);return}
             AlertDialog.Builder(this).setTitle("Konfirmasi perubahan risiko")
                 .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5), spread "+s+" points? Perubahan diterapkan oleh EA saat tick berikutnya.")
                 .setNegativeButton("Batal",null).setPositiveButton("Terapkan"){_,_->io.execute{try{
@@ -541,7 +542,7 @@ class MainActivity : Activity() {
     private fun enterPip(){if(Build.VERSION.SDK_INT>=26)try{enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16,9)).build())}catch(e:Exception){alert("PiP",e.message?:"Tidak didukung")}}
     private fun section(s:String)=label(s,12,amber,true).apply{setPadding(4,18,4,8);letterSpacing=0.08f}
     private fun label(s:String,size:Int,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=size.toFloat();setTextColor(color);if(bold)setTypeface(null,android.graphics.Typeface.BOLD);setPadding(2,5,2,5)}
-    private fun card(parent:LinearLayout,child:View){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,14,16,14);background=GradientDrawable().apply{setColor(panel);cornerRadius=20f;setStroke(1,Color.argb(45,140,175,215))};elevation=3f;alpha=0f;translationY=12f};box.addView(child);parent.addView(box,marginParams());box.animate().alpha(1f).translationY(0f).setDuration(380).setStartDelay((parent.childCount*14L).coerceAtMost(280L)).start()}
+    private fun card(parent:LinearLayout,child:View){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,14,16,14);background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(25,45,70),panel,Color.rgb(8,19,34))).apply{cornerRadius=20f;setStroke(1,Color.argb(82,190,148,72))};elevation=5f;alpha=0f;translationY=14f};box.addView(child);parent.addView(box,marginParams());box.animate().alpha(1f).translationY(0f).setDuration(420).setStartDelay((parent.childCount*14L).coerceAtMost(300L)).start()}
     private fun addButton(parent:LinearLayout,text:String,color:Int,action:()->Unit){val b=Button(this).apply{this.text=text;setTextColor(Color.rgb(5,15,25));background=GradientDrawable().apply{setColor(color);cornerRadius=18f};isAllCaps=false;textSize=12f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setPadding(12,8,12,8);setOnClickListener{animate().scaleX(0.97f).scaleY(0.97f).setDuration(75).withEndAction{animate().scaleX(1f).scaleY(1f).setDuration(110).start();action()}}};parent.addView(b,marginParams())}
     private fun marginParams()=LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,5,0,5)}
     private fun alert(t:String,m:String){AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("Tutup",null).show()}

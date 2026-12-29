@@ -19,21 +19,32 @@ import java.util.concurrent.Executors
 
 // Native owner dashboard for secure MT5 monitoring.
 
-private class SparklineView(context:android.content.Context):View(context){
-    private val values=ArrayList<Float>()
-    private val line=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(84,220,190);strokeWidth=4f;style=android.graphics.Paint.Style.STROKE;strokeCap=android.graphics.Paint.Cap.ROUND;strokeJoin=android.graphics.Paint.Join.ROUND}
-    private val fill=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(35,84,220,190);style=android.graphics.Paint.Style.FILL}
-    fun addValue(v:Float){if(v<=0f)return;if(values.isEmpty()||values.last()!=v)values.add(v);while(values.size>50)values.removeAt(0);invalidate()}
+private data class CandleBar(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double)
+private class CandleChartView(context:android.content.Context):View(context){
+    private val bars=ArrayList<CandleBar>()
+    private val grid=android.graphics.Paint(3).apply{color=Color.argb(45,150,175,205);strokeWidth=1f}
+    private val wick=android.graphics.Paint(3).apply{strokeWidth=2f;strokeCap=android.graphics.Paint.Cap.ROUND}
+    private val body=android.graphics.Paint(3).apply{style=android.graphics.Paint.Style.FILL}
+    private val text=android.graphics.Paint(3).apply{color=Color.rgb(165,184,207);textSize=22f}
+    private val up=Color.rgb(45,210,154); private val down=Color.rgb(246,103,126)
+    fun setBars(items:List<CandleBar>){bars.clear();bars.addAll(items.takeLast(100));invalidate()}
     override fun onDraw(canvas:android.graphics.Canvas){
-        super.onDraw(canvas)
-        if(values.size<2){val p=android.graphics.Paint(3).apply{color=Color.LTGRAY;textSize=25f};canvas.drawText("Mengumpulkan harga live…",12f,height/2f,p);return}
-        val mn=values.minOrNull()?:0f;val mx=values.maxOrNull()?:mn;val range=(mx-mn).coerceAtLeast(0.0001f)
-        val left=12f;val right=width-12f;val top=12f;val bottom=height-12f;val path=android.graphics.Path()
-        values.forEachIndexed{i,v->val x=left+(right-left)*i/(values.size-1).toFloat();val y=bottom-(v-mn)/range*(bottom-top);if(i==0)path.moveTo(x,y)else path.lineTo(x,y)}
-        val area=android.graphics.Path(path);area.lineTo(right,bottom);area.lineTo(left,bottom);area.close();canvas.drawPath(area,fill);canvas.drawPath(path,line)
+        super.onDraw(canvas);canvas.drawColor(Color.rgb(12,25,42))
+        val l=70f;val r=width-14f;val t=18f;val b=height-34f
+        if(bars.isEmpty()){canvas.drawText("Menunggu OHLC live dari MT5…",l,t+70,text);return}
+        val low=bars.minOf{it.low};val high=bars.maxOf{it.high};val range=(high-low).coerceAtLeast(0.00001)
+        for(i in 0..4){val y=t+(b-t)*i/4f;canvas.drawLine(l,y,r,y,grid);val v=high-(range*i/4.0);canvas.drawText(String.format(java.util.Locale.US,"%.2f",v),4f,y+7f,text)}
+        val shown=bars.takeLast(64);val slot=(r-l)/shown.size.coerceAtLeast(1);val cw=(slot*0.58f).coerceAtLeast(3f)
+        shown.forEachIndexed{i,c->
+            val x=l+slot*(i+0.5f);val color=if(c.close>=c.open)up else down;wick.color=color;body.color=color
+            fun y(v:Double)=b-((v-low)/range).toFloat()*(b-t)
+            canvas.drawLine(x,y(c.high),x,y(c.low),wick)
+            val top=minOf(y(c.open),y(c.close));val bottom=maxOf(y(c.open),y(c.close))
+            canvas.drawRect(x-cw/2,top,x+cw/2,maxOf(top+3f,bottom),body)
+        }
+        canvas.drawText("LIVE • ${shown.size} candles",l,b+25f,text)
     }
 }
-
 class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var root: LinearLayout
@@ -50,7 +61,16 @@ class MainActivity : Activity() {
     private lateinit var analysisText: TextView
     private lateinit var eaSwitch: Switch
     private lateinit var masterSwitch: Switch
-    private lateinit var priceChart: SparklineView
+    private lateinit var candleChart: CandleChartView
+    private lateinit var candleInfo: TextView
+    private lateinit var aiText: TextView
+    private lateinit var trafficText: TextView
+    private lateinit var positionsTable: LinearLayout
+    private var selectedTimeframe = "M15"
+    private val timeframeButtons = mutableMapOf<String,TextView>()
+    private var apiRequestCount = 0
+    private var lastApiLatencyMs = 0L
+    private var lastAiRequestAt = 0L
     private var syncingSwitches = false
     private lateinit var urlInput: EditText
     private lateinit var codeInput: EditText
@@ -104,17 +124,34 @@ class MainActivity : Activity() {
         body.addView(marketAnchor)
         marketText = label("Menunggu harga bid/ask dari MT5…",13,white,false)
         card(body,marketText)
-        priceChart = SparklineView(this).apply { layoutParams=LinearLayout.LayoutParams(-1,112) }
-        card(body,priceChart)
+        body.addView(section("CANDLESTICK LIVE • MULTI TIMEFRAME"))
+        val tfScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false}
+        val tfRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf("M1","M5","M15","M30","H1","H4","D1","W1","MN1").forEach{tf->
+            val chip=TextView(this).apply{text=tf;textSize=12f;gravity=android.view.Gravity.CENTER;setPadding(15,12,15,12);setTextColor(white);background=GradientDrawable().apply{cornerRadius=22f;setColor(if(tf==selectedTimeframe)blue else panel)};setOnClickListener{selectedTimeframe=tf;updateTimeframeButtons();refreshCandleChart()}}
+            timeframeButtons[tf]=chip;tfRow.addView(chip,LinearLayout.LayoutParams(-2,-2).apply{rightMargin=6})
+        }
+        tfScroll.addView(tfRow);body.addView(tfScroll,marginParams())
+        candleChart=CandleChartView(this).apply{layoutParams=LinearLayout.LayoutParams(-1,(250*resources.displayMetrics.density).toInt())}
+        card(body,candleChart)
+        candleInfo=label("Menunggu OHLC dari MT5…",11,muted,false);card(body,candleInfo)
         body.addView(section("ANALISIS & ALASAN ROBOT MENUNGGU"))
         analysisText = label("Menunggu analisis live…",13,white,false)
         card(body,analysisText)
+        body.addView(section("CLOUDFLARE AI • MARKET INTELLIGENCE"))
+        aiText=label("AI menunggu data candlestick live. Analisis bersifat pendukung, bukan pemicu order otomatis.",13,white,false)
+        card(body,aiText)
+        addButton(body,"JALANKAN ANALISIS AI CLOUDFARE",amber){loadAiAnalysis()}
+        body.addView(section("TRAFIK API & LATENSI REAL"))
+        trafficText=label("Mengukur koneksi API dari aplikasi…",12,white,false);card(body,trafficText)
         body.addView(section("SISTEM & KONTROL"))
         addButton(body,"REFRESH DATA",blue) { refresh() }
         eaSwitch = addToggle(body,"EA AUTOMATIC ENTRY","ea_enabled",green)
         masterSwitch = addToggle(body,"MASTER TRADING GATE","master_gate_enabled",amber)
         val tradeAnchor=section("POSISI AKTIF & PENDING ORDER")
         body.addView(tradeAnchor)
+        positionsTable=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        card(body,positionsTable)
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
         addButton(body,"ORDER BUY / SELL XAUUSDc",green) { showOrderDialog() }
         addButton(body,"KELOLA TIKET: CLOSE / MODIFY / CANCEL",amber) { showManageDialog() }
@@ -161,7 +198,10 @@ class MainActivity : Activity() {
     private fun refresh() {
         if(SecretStore.loadConfig(this)==null){statusText.text="● OFFLINE • BELUM DIPASANGKAN";statusText.setTextColor(red);return}
         io.execute { try {
+            val started=android.os.SystemClock.elapsedRealtime()
             val s=ApiClient.request(this,"/v1/status"); val a=ApiClient.request(this,"/v1/account")
+            lastApiLatencyMs=android.os.SystemClock.elapsedRealtime()-started
+            apiRequestCount+=2
             currentStatus=s; currentAccount=a
             runOnUiThread {
                 val online=s.optBoolean("connected")&&!s.optBoolean("stale")
@@ -188,7 +228,8 @@ class MainActivity : Activity() {
                     marketText.text="BID   "+bid+"\nASK   "+ask+
                         "\nSPREAD   "+spread+" points / batas "+max+
                         "\nUsia quote   "+market.optString("tickAgeSeconds","—")+" detik"
-                    if(bid>0) priceChart.addValue(bid.toFloat())
+                    candleInfo.text="Timeframe $selectedTimeframe • Spread adaptif ${market.optInt("maxSpreadPoints",0)} pts • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
+                    refreshCandleChart()
                     analysisText.text=when(market.optString("entryBlockReason","UNKNOWN")){
                         "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • SPREAD TERLALU TINGGI\nSpread "+spread+" points melewati batas "+max+". Robot menunggu spread turun; batas tidak dinaikkan otomatis."
                         "ALGO_TRADING_DISABLED" -> "ENTRY DITAHAN • ALGO TRADING MT5 OFF\nIzin trading otomatis terminal belum aktif."
@@ -200,6 +241,8 @@ class MainActivity : Activity() {
                     marketText.text="Data bid/ask belum tersedia."
                     analysisText.text="Belum menerima analisis pasar dari VPS."
                 }
+                updatePositionsTable(a)
+                trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms\nHeartbeat VPS: ${s.optString("updatedAt","—")}\nQuote age: ${a.optJSONObject("market")?.optString("tickAgeSeconds","—")} detik"
                 val risk=s.optJSONObject("risk")
                 riskText.text=if(risk!=null) "Live orders: " + (if(risk.optBoolean("enableLiveOrders"))"ON" else "OFF") +
                     "\nRisk/trade: " + risk.optDouble("riskPct",0.0) + "%" +
@@ -345,6 +388,54 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread{alert("MENUNGGU KONFIRMASI MT5","ID $id\nStatus terakhir: ${last.optString("status","UNKNOWN")}\nBelum ada bukti eksekusi. Jangan kirim ulang sebelum memeriksa status perintah.")}
             }catch(e:Exception){runOnUiThread{alert("PERINTAH GAGAL",e.message?:"API/VPS tidak tersedia. Tidak ada status sukses yang diasumsikan.")}}
+        }
+    }
+
+    private fun updateTimeframeButtons(){
+        timeframeButtons.forEach{(tf,v)->v.background=GradientDrawable().apply{cornerRadius=22f;setColor(if(tf==selectedTimeframe)blue else panel)};v.setTextColor(white)}
+    }
+    private fun refreshCandleChart(){
+        val market=currentAccount.optJSONObject("market")
+        val all=market?.optJSONObject("candles")
+        val arr=all?.optJSONArray(selectedTimeframe)
+        val bars=mutableListOf<CandleBar>()
+        if(arr!=null)for(i in 0 until arr.length()){
+            val x=arr.optJSONObject(i)?:continue
+            val o=x.optDouble("open",Double.NaN);val h=x.optDouble("high",Double.NaN)
+            val l=x.optDouble("low",Double.NaN);val c=x.optDouble("close",Double.NaN)
+            if(o.isFinite()&&h.isFinite()&&l.isFinite()&&c.isFinite()&&h>=l)bars.add(CandleBar(x.optLong("time"),o,h,l,c))
+        }
+        candleChart.setBars(bars)
+        val last=bars.lastOrNull()
+        candleInfo.text=if(last==null)"$selectedTimeframe • Data OHLC belum tersedia dari bridge." else
+            "$selectedTimeframe • ${bars.size} candle • O ${last.open}  H ${last.high}  L ${last.low}  C ${last.close}"
+    }
+    private fun updatePositionsTable(account:JSONObject){
+        positionsTable.removeAllViews()
+        val head=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf("TICKET / SIDE","LOT","OPEN","P/L").forEach{head.addView(label(it,10,amber,true),LinearLayout.LayoutParams(0,-2,1f))}
+        positionsTable.addView(head)
+        val rows=account.optJSONArray("positions")
+        if(rows==null||rows.length()==0){positionsTable.addView(label("Belum ada posisi terbuka.",12,muted,false));return}
+        for(i in 0 until rows.length()){
+            val p=rows.optJSONObject(i)?:continue
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;setPadding(0,9,0,9)}
+            val side=p.optString("type","—")
+            val values=listOf(p.optString("ticket")+"\n"+side,p.optString("volume"),p.optString("openPrice"),p.optString("profit"))
+            values.forEachIndexed{idx,value->row.addView(label(value,11,if(idx==3&&p.optDouble("profit")<0)red else white,idx==0),LinearLayout.LayoutParams(0,-2,1f))}
+            positionsTable.addView(row)
+            val line=View(this).apply{setBackgroundColor(Color.argb(35,150,175,205));layoutParams=LinearLayout.LayoutParams(-1,1)}
+            positionsTable.addView(line)
+        }
+    }
+    private fun loadAiAnalysis(){
+        aiText.text="Cloudflare AI sedang menganalisis OHLC live lintas timeframe…"
+        io.execute{try{
+            val result=ApiClient.request(this,"/v1/ai/analysis?timeframe=$selectedTimeframe")
+            apiRequestCount++
+            val answer=result.optString("analysis","AI tidak mengembalikan analisis.")
+            runOnUiThread{aiText.text="CLOUDFLARE WORKERS AI • ${result.optString("model","model") }\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}";trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms"}
+        }catch(e:Exception){runOnUiThread{aiText.text="AI belum tersedia: ${e.message?: "bridge belum siap"}. Candlestick dan EA tetap memakai pemeriksaan lokal."}}
         }
     }
     private fun showPositions(){

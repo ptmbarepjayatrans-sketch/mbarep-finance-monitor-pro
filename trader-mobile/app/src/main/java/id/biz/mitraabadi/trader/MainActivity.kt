@@ -14,6 +14,11 @@ import android.animation.ObjectAnimator
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.View
 import android.widget.*
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -104,7 +109,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg; window.navigationBarColor = bg
-        buildUi(); setContentView(root); refresh()
+        buildUi(); setContentView(root); scheduleBackgroundMonitor(); refresh()
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 40)
         root.postDelayed(object : Runnable {
@@ -217,6 +222,21 @@ class MainActivity : Activity() {
         }
         root.addView(nav,LinearLayout.LayoutParams(-1,-2))
     }
+
+    private fun scheduleBackgroundMonitor() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = PeriodicWorkRequestBuilder<TradingHealthWorker>(15, java.util.concurrent.TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(applicationContext).enqueueUniquePeriodicWork(
+            TradingHealthWorker.UNIQUE_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
+
     private fun refresh() {
         if(SecretStore.loadConfig(this)==null){statusText.text="● OFFLINE • BELUM DIPASANGKAN";statusText.setTextColor(red);return}
         io.execute { try {

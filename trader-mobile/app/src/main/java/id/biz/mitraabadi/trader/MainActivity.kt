@@ -9,6 +9,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.animation.ObjectAnimator
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.View
 import android.widget.*
 import org.json.JSONObject
@@ -43,7 +46,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg; window.navigationBarColor = bg
-        buildUi(); refresh()
+        buildUi(); setContentView(root); refresh()
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 40)
         root.postDelayed(object : Runnable {
@@ -53,8 +56,21 @@ class MainActivity : Activity() {
     private fun buildUi() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 22, 20, 12) }
-        header.addView(label("MITRA ABADI TRADER",23,white,true))
-        header.addView(label("PANEL MT5 EXNESS • XAUUSDc",11,muted,true))
+        val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val logo = TextView(this).apply {
+            text = "MA"; textSize = 22f; setTextColor(Color.WHITE); gravity = android.view.Gravity.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(38,115,220), Color.rgb(26,218,177))).apply { shape = GradientDrawable.OVAL }
+            elevation = 10f
+        }
+        brandRow.addView(logo, LinearLayout.LayoutParams(58,58).apply { rightMargin = 14 })
+        val brandTitles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandTitles.addView(label("MITRA ABADI",22,white,true))
+        brandTitles.addView(label("TRADER • MT5 COMMAND CENTER",10,muted,true))
+        brandRow.addView(brandTitles, LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(brandRow)
+        ObjectAnimator.ofFloat(logo, View.ROTATION, -5f, 5f, -5f).apply { duration = 2600; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start() }
+        header.addView(label("EXNESS REAL • XAUUSDc",11,blue,true))
         statusText = label("● OFFLINE / DATA BELUM TERSEDIA",12,red,true); header.addView(statusText); root.addView(header)
         val scroll = ScrollView(this); val body = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(12,4,12,30) }
         scroll.addView(body); root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))

@@ -19,6 +19,7 @@ import java.util.concurrent.Executors
     private lateinit var root: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var dataText: TextView
+    private lateinit var riskText: TextView
     private lateinit var logText: TextView
     private lateinit var urlInput: EditText
     private lateinit var codeInput: EditText
@@ -61,6 +62,8 @@ import java.util.concurrent.Executors
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
         addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
         addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
+        body.addView(section("PARAMETER RISIKO AKTIF DI VPS"))
+        riskText=label("Memuat parameter risiko...",13,white,false);card(body,riskText)
         addButton(body,"AKTIFKAN ROBOT MELAYANG",green) { enableOverlay() }
         addButton(body,"GAMBAR-DALAM-GAMBAR",amber) { enterPip() }
         body.addView(section("PAIRING VPS"))
@@ -89,6 +92,14 @@ import java.util.concurrent.Executors
                 statusText.text=if(s.optBoolean("connected")&&!s.optBoolean("stale")) "● TERHUBUNG • DATA LIVE" else "● OFFLINE / DATA KEDALUWARSA"
                 statusText.setTextColor(if(s.optBoolean("connected")&&!s.optBoolean("stale")) green else red)
                 dataText.text="Saldo       ${fmt(a,"balance")} ${a.optString("currency","")}\nEquity      ${fmt(a,"equity")}\nProfit/Loss ${fmt(a,"profit")}\nFree Margin ${fmt(a,"freeMargin")}\nMargin      ${fmt(a,"margin")}\nMargin Level ${fmt(a,"marginLevel")}%\n\nPosisi: ${a.optJSONArray("positions")?.length()?:0} • Pending: ${a.optJSONArray("orders")?.length()?:0}"
+                val risk=s.optJSONObject("risk")
+                riskText.text=if(risk!=null) "Live orders: " + (if(risk.optBoolean("enableLiveOrders"))"ON" else "OFF") +
+                    "\nRisk/trade: " + risk.optDouble("riskPct",0.0) + "%" +
+                    "\nBatas risk: " + risk.optDouble("maxRiskPct",0.0) + "%" +
+                    "\nDaily stop: " + risk.optDouble("dailyStopPct",0.0) + "%" +
+                    "\nMaks. posisi: " + risk.optInt("maxPositions",0) +
+                    "\nMaks. spread: " + risk.optInt("maxSpread",0) + " points"
+                    else "Parameter risiko belum tersedia dari VPS."
                 logText.text="VPS: ${s.optString("vps","—")}\nMT5: ${s.optString("mt5","—")}\nBroker: ${s.optString("broker","—")}\nEA: ${s.optString("ea","—")}\nAlgo Trading MT5: ${if(s.optBoolean("algoTrading"))"Diizinkan" else "Tidak diizinkan"}\nRisk guard: ${if(s.optBoolean("dailyLossLocked"))"TERKUNCI" else "Status normal / menunggu"}\nUpdate: ${s.optString("updatedAt","—")}"
             }
         } catch(e:Exception){runOnUiThread{statusText.text="● OFFLINE • ${e.message}";statusText.setTextColor(red);logText.text="Tidak ada data live. Data contoh tidak ditampilkan."}} }
@@ -104,10 +115,16 @@ import java.util.concurrent.Executors
     }
     private fun showPositions(){
         val arr=currentAccount.optJSONArray("positions")
-        val text=if(arr==null||arr.length()==0)"Tidak ada posisi live." else (0 until arr.length()).joinToString("\n\n"){i->
-            val p=arr.getJSONObject(i); "${p.optString("symbol")} • ${p.optString("type")} • ${p.optString("volume")} lot\nTicket ${p.optString("ticket")} • Open ${p.optString("openPrice")}\nSL ${p.optString("sl")} • TP ${p.optString("tp")} • P/L ${p.optString("profit")}"
+        val positions=if(arr==null||arr.length()==0)"Tidak ada posisi live." else (0 until arr.length()).joinToString("\n\n"){i->
+            val p=arr.getJSONObject(i)
+            p.optString("symbol")+" • "+p.optString("type")+" • "+p.optString("volume")+" lot\nTicket "+p.optString("ticket")+" • Open "+p.optString("openPrice")+"\nSL "+p.optString("sl")+" • TP "+p.optString("tp")+" • P/L "+p.optString("profit")
         }
-        alert("POSISI & ORDER",text)
+        val pending=currentAccount.optJSONArray("orders")
+        val orders=if(pending==null||pending.length()==0)"Tidak ada pending order." else (0 until pending.length()).joinToString("\n\n"){i->
+            val o=pending.getJSONObject(i)
+            o.optString("symbol")+" • tipe "+o.optString("type")+" • "+o.optString("volume")+" lot\nTicket "+o.optString("ticket")+" • Harga "+o.optString("openPrice")+"\nSL "+o.optString("sl")+" • TP "+o.optString("tp")
+        }
+        alert("POSISI & PENDING ORDER","POSISI TERBUKA\n"+positions+"\n\nPENDING ORDER\n"+orders)
     }
     private fun loadHistory(){io.execute{try{val h=ApiClient.request(this,"/v1/history");runOnUiThread{alert("RIWAYAT 30 HARI",h.optJSONArray("deals")?.toString(2)?:"Belum ada riwayat.")}}catch(e:Exception){runOnUiThread{alert("Riwayat",e.message?:"Bridge offline")}}}}
     private fun loadAudit(){io.execute{try{val h=ApiClient.request(this,"/v1/audit");runOnUiThread{alert("AUDIT KONTROL",h.optJSONArray("events")?.toString(2)?:"Belum ada aktivitas.")}}catch(e:Exception){runOnUiThread{alert("Audit",e.message?:"Bridge offline")}}}}

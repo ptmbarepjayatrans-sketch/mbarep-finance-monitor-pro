@@ -629,14 +629,23 @@ class MainActivity : Activity() {
     }
     private fun updatePerformance(deals:org.json.JSONArray){
         val p=PerformanceAnalytics.calculate(deals)
-        val f=java.util.Locale.US
-        performanceText.text="Trade tertutup: ${p.tradeCount}   •   Menang: ${p.wins}   •   Kalah: ${p.losses}\nWin rate: ${String.format(f,"%.1f",p.winRate)}%   •   Profit factor: ${String.format(f,"%.2f",p.profitFactor)}\nNet P/L: ${String.format(f,"%.2f",p.netProfit)}   •   Max drawdown: ${String.format(f,"%.2f",p.maxDrawdown)}\nExpectancy/trade: ${String.format(f,"%.2f",p.expectancy)}"
+        val locale=java.util.Locale.US
+        val winRate=String.format(locale,"%.1f",p.winRate)
+        val profitFactor=String.format(locale,"%.2f",p.profitFactor)
+        val netProfit=String.format(locale,"%.2f",p.netProfit)
+        val drawdown=String.format(locale,"%.2f",p.maxDrawdown)
+        val expectancy=String.format(locale,"%.2f",p.expectancy)
+        performanceText.text="Trade tertutup: ${p.tradeCount}   •   Menang: ${p.wins}   •   Kalah: ${p.losses}\nWin rate: $winRate%   •   Profit factor: $profitFactor\nNet P/L: $netProfit   •   Max drawdown: $drawdown\nExpectancy/trade: $expectancy"
         performanceChart.setCurve(p.equityCurve)
     }
     private fun restoreCachedAi() {
         try {
             val cached = localDb.latestAi() ?: return
-            aiText.text = "TERSIMPAN LOKAL • ${cached.optString("provider", "AI")} • ${cached.optString("model", "model")}\nWaktu: ${cached.optString("generatedAt", "—")}\n\n${cached.optString("analysis", "Belum ada ringkasan.")}\n\nData ini adalah hasil terakhir yang tersimpan, bukan analisis live terbaru."
+            val provider=cached.optString("provider","AI")
+            val model=cached.optString("model","model")
+            val generatedAt=cached.optString("generatedAt","—")
+            val analysis=cached.optString("analysis","Belum ada ringkasan.")
+            aiText.text="TERSIMPAN LOKAL • $provider • $model\nWaktu: $generatedAt\n\n$analysis\n\nData ini adalah hasil terakhir yang tersimpan, bukan analisis live terbaru."
         } catch (_: Exception) { /* Keep the live dashboard usable if local cache is unavailable. */ }
     }
     private fun loadAiAnalysis(){

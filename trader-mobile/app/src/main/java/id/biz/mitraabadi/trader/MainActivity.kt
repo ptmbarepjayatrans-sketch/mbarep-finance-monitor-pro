@@ -64,6 +64,7 @@ class MainActivity : Activity() {
     private lateinit var candleChart: CandleChartView
     private lateinit var candleInfo: TextView
     private lateinit var aiText: TextView
+    private lateinit var intelligenceText: TextView
     private lateinit var trafficText: TextView
     private lateinit var positionsTable: LinearLayout
     private lateinit var pendingTable: LinearLayout
@@ -139,6 +140,9 @@ class MainActivity : Activity() {
         body.addView(section("ANALISIS & ALASAN ROBOT MENUNGGU"))
         analysisText = label("Menunggu analisis live…",13,white,false)
         card(body,analysisText)
+        body.addView(section("LOCAL MULTI-TIMEFRAME INTELLIGENCE"))
+        intelligenceText = label("Menunggu candle yang cukup untuk menghitung indikator…",13,white,false)
+        card(body,intelligenceText)
         body.addView(section("CLOUDFLARE AI • MARKET INTELLIGENCE"))
         aiText=label("AI menunggu data candlestick live. Analisis bersifat pendukung, bukan pemicu order otomatis.",13,white,false)
         card(body,aiText)
@@ -428,10 +432,47 @@ class MainActivity : Activity() {
             if(o.isFinite()&&h.isFinite()&&l.isFinite()&&c.isFinite()&&h>=l)bars.add(CandleBar(x.optLong("time"),o,h,l,c))
         }
         candleChart.setBars(bars)
+        updateLocalIntelligence()
         val last=bars.lastOrNull()
         candleInfo.text=if(last==null)"$selectedTimeframe • Data OHLC belum tersedia dari bridge." else
             "$selectedTimeframe • ${bars.size} candle • O ${last.open}  H ${last.high}  L ${last.low}  C ${last.close}"
     }
+    private fun updateLocalIntelligence(){
+        val all=currentAccount.optJSONObject("market")?.optJSONObject("candles")
+        if(all==null){intelligenceText.text="Data multi-timeframe belum tersedia dari VPS.";return}
+        val timeframes=listOf("M1","M5","M15","M30","H1","H4","D1","W1","MN1")
+        val reports=mutableListOf<MarketIntelligence.Report>()
+        for(tf in timeframes){
+            val arr=all.optJSONArray(tf)?:continue
+            val candles=mutableListOf<MarketIntelligence.Candle>()
+            for(i in 0 until arr.length()){
+                val c=arr.optJSONObject(i)?:continue
+                val o=c.optDouble("open",Double.NaN);val h=c.optDouble("high",Double.NaN)
+                val l=c.optDouble("low",Double.NaN);val close=c.optDouble("close",Double.NaN)
+                if(o.isFinite()&&h.isFinite()&&l.isFinite()&&close.isFinite()&&h>=l)
+                    candles.add(MarketIntelligence.Candle(o,h,l,close))
+            }
+            MarketIntelligence.analyze(tf,candles)?.let{reports.add(it)}
+        }
+        if(reports.isEmpty()){
+            intelligenceText.text="Belum cukup data candle valid. Engine lokal membutuhkan minimal 55 candle per timeframe."
+            return
+        }
+        val aligned=reports.count{it.bias==MarketIntelligence.Bias.BULLISH}
+        val bearish=reports.count{it.bias==MarketIntelligence.Bias.BEARISH}
+        val neutral=reports.size-aligned-bearish
+        val lines=reports.joinToString("\n"){r->
+            "${r.timeframe}: ${r.bias.label} • EMA20/50 ${r.ema20.format2()}/${r.ema50.format2()} • RSI ${r.rsi14.format1()} • ATR ${r.atr14.format2()} • ${r.momentum.label}"
+        }
+        val consensus=when{
+            aligned>bearish && aligned>=reports.size*0.67 -> "KONFLUENSI NAIK"
+            bearish>aligned && bearish>=reports.size*0.67 -> "KONFLUENSI TURUN"
+            else -> "CAMPURAN / BELUM KONFLUEN"
+        }
+        intelligenceText.text="ENGINE LOKAL • $consensus\nTF terukur: ${reports.size}/9 • Naik $aligned • Turun $bearish • Netral $neutral\n\n$lines\n\nIni analisis indikator, bukan prediksi pasti atau instruksi entry. EA tetap wajib meloloskan seluruh filter risiko."
+    }
+    private fun Double.format2()=String.format(java.util.Locale.US,"%.2f",this)
+    private fun Double.format1()=String.format(java.util.Locale.US,"%.1f",this)
     private fun updatePositionsTable(account:JSONObject){
         positionsTable.removeAllViews()
         val head=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}

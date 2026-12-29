@@ -297,7 +297,7 @@ class MainActivity : Activity() {
         intelligenceText = label("Menunggu candle yang cukup untuk menghitung indikator…",13,white,false)
         card(body,intelligenceText)
         body.addView(section("MULTI-AI • AUTO FAILOVER"))
-        aiText=label("AI menunggu data candlestick live. Auto update setiap 5 menit saat aplikasi terbuka; publisher VPS memperbarui keputusan AI sekitar setiap 60 detik. Analisis aplikasi bersifat pemantauan; sinyal EA tetap wajib lolos seluruh proteksi.",13,white,false)
+        aiText=label("AI menunggu data candlestick live. VPS membuat keputusan AI sekitar setiap 60 detik; aplikasi menampilkan hasil terbaru saat diminta. Sinyal EA tetap wajib lolos seluruh proteksi.",13,white,false)
         card(body,aiText)
         addButton(body,"JALANKAN ANALISIS MULTI-AI",amber){loadAiAnalysis()}
         body.addView(section("TRAFIK API & LATENSI REAL"))

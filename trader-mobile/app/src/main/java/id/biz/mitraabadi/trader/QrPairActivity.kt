@@ -76,5 +76,5 @@ class QrPairActivity:ComponentActivity(){
             }catch(e:Exception){runOnUiThread{Toast.makeText(this,"Kamera tidak dapat dibuka: ${e.message}",Toast.LENGTH_LONG).show();finish()}}
         },ContextCompat.getMainExecutor(this))
     }
-    override fun onDestroy(){cameraProvider?.unbindAll();executor.shutdown();super.onDestroy()}
+    override fun onDestroy(){cameraProvider?.unbindAll();if(::scanner.isInitialized)scanner.close();executor.shutdown();super.onDestroy()}
 }

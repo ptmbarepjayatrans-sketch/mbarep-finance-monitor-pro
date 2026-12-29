@@ -594,7 +594,7 @@ class MainActivity : Activity() {
         val bearish=reports.count{it.bias==MarketIntelligence.Bias.BEARISH}
         val neutral=reports.size-aligned-bearish
         val lines=reports.joinToString("\n"){r->
-            "${r.timeframe}: ${r.bias.label} • keyakinan indikator ${r.confidence}%\nEMA20/50 ${r.ema20.format2()}/${r.ema50.format2()} • RSI14 ${r.rsi14.format1()} • ATR14 ${r.atr14.format2()}\nMACD ${r.macd.format3()} / signal ${r.macdSignal.format3()} • Support ${r.support.format2()} • Resistance ${r.resistance.format2()} • Momentum ${r.momentum.label}"
+            "${r.timeframe}: ${r.bias.label} • keyakinan indikator ${r.confidence}%\nEMA20/50 ${r.ema20.format2()}/${r.ema50.format2()} • RSI14 ${r.rsi14.format1()} • ATR14 ${r.atr14.format2()}\nMACD ${r.macd.format3()} / signal ${r.macdSignal.format3()} • ADX14 ${r.adx14.format1()} (+DI ${r.plusDi14.format1()} / -DI ${r.minusDi14.format1()})\\nBB20 ${r.bollingerLower.format2()} / ${r.bollingerMiddle.format2()} / ${r.bollingerUpper.format2()} • Stoch ${r.stochasticK.format1()}/${r.stochasticD.format1()}\\nIchimoku T/K ${r.tenkan.format2()}/${r.kijun.format2()} • Cloud A/B ${r.senkouA.format2()}/${r.senkouB.format2()} • Supertrend ${r.supertrendDirection.label} ${r.supertrend.format2()} • Support ${r.support.format2()} • Resistance ${r.resistance.format2()} • Momentum ${r.momentum.label}"
         }
         val consensus=when{
             aligned>bearish && aligned>=reports.size*0.67 -> "KONFLUENSI NAIK"

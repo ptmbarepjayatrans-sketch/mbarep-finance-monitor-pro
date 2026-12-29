@@ -48,4 +48,21 @@ class MarketIntelligenceTest {
         }
         assertNull(MarketIntelligence.analyze("M5", candles))
     }
+
+    @Test fun calculatesAdvancedTrendAndVolatilityIndicators() {
+        val candles = (0 until 90).map { i ->
+            val close = 2300.0 + i * 0.35 + kotlin.math.sin(i / 3.0) * 0.12
+            MarketIntelligence.Candle(close - 0.1, close + 0.8, close - 0.7, close)
+        }
+        val report = MarketIntelligence.analyze("M15", candles)!!
+        listOf(report.adx14, report.plusDi14, report.minusDi14, report.bollingerUpper,
+            report.bollingerMiddle, report.bollingerLower, report.stochasticK,
+            report.stochasticD, report.tenkan, report.kijun, report.senkouA,
+            report.senkouB, report.supertrend).forEach { assertTrue(it.isFinite()) }
+        assertTrue(report.adx14 in 0.0..100.0)
+        assertTrue(report.stochasticK in 0.0..100.0)
+        assertTrue(report.stochasticD in 0.0..100.0)
+        assertTrue(report.bollingerLower <= report.bollingerMiddle)
+        assertTrue(report.bollingerMiddle <= report.bollingerUpper)
+    }
 }

@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         body.addView(marketAnchor)
         marketText = label("Menunggu harga bid/ask dari MT5…",13,white,false)
         card(body,marketText)
-        priceChart = SparklineView(this)
+        priceChart = SparklineView(this).apply { layoutParams=LinearLayout.LayoutParams(-1,112) }
         card(body,priceChart)
         body.addView(section("ANALISIS & ALASAN ROBOT MENUNGGU"))
         analysisText = label("Menunggu analisis live…",13,white,false)
@@ -367,10 +367,10 @@ class MainActivity : Activity() {
         startForegroundService(Intent(this,FloatingRobotService::class.java));Toast.makeText(this,"Robot melayang aktif",Toast.LENGTH_SHORT).show()
     }
     private fun enterPip(){if(Build.VERSION.SDK_INT>=26)try{enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16,9)).build())}catch(e:Exception){alert("PiP",e.message?:"Tidak didukung")}}
-    private fun section(s:String)=label(s,14,blue,true).apply{setPadding(4,18,4,8)}
+    private fun section(s:String)=label(s,12,amber,true).apply{setPadding(4,18,4,8);letterSpacing=0.08f}
     private fun label(s:String,size:Int,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=size.toFloat();setTextColor(color);if(bold)setTypeface(null,android.graphics.Typeface.BOLD);setPadding(2,5,2,5)}
     private fun card(parent:LinearLayout,child:View){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,14,16,14);background=GradientDrawable().apply{setColor(panel);cornerRadius=20f;setStroke(1,Color.argb(45,140,175,215))};elevation=3f};box.addView(child);parent.addView(box,marginParams())}
-    private fun addButton(parent:LinearLayout,text:String,color:Int,action:()->Unit){val b=Button(this).apply{this.text=text;setTextColor(Color.BLACK);setBackgroundColor(color);isAllCaps=false;textSize=13f;setOnClickListener{action()}};parent.addView(b,marginParams())}
+    private fun addButton(parent:LinearLayout,text:String,color:Int,action:()->Unit){val b=Button(this).apply{this.text=text;setTextColor(Color.rgb(5,15,25));background=GradientDrawable().apply{setColor(color);cornerRadius=18f};isAllCaps=false;textSize=12f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setPadding(12,8,12,8);setOnClickListener{action()}};parent.addView(b,marginParams())}
     private fun marginParams()=LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,5,0,5)}
     private fun alert(t:String,m:String){AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("Tutup",null).show()}
     override fun onDestroy(){super.onDestroy();io.shutdownNow()}

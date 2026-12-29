@@ -1,6 +1,6 @@
 package id.biz.mitraabadi.trader
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,7 +27,7 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-class QrPairActivity:Activity(){
+class QrPairActivity:ComponentActivity(){
     private lateinit var preview:PreviewView
     private lateinit var scanner:BarcodeScanner
     private val executor=Executors.newSingleThreadExecutor()

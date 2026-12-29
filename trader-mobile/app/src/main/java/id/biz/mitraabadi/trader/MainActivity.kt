@@ -60,6 +60,7 @@ import java.util.concurrent.Executors
         addButton(body,"GERBANG TRADING APLIKASI ON / OFF",amber) { confirmControl("master_gate_enabled",currentStatus.optBoolean("masterGateEnabled")) }
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
         addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
+        addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
         addButton(body,"AKTIFKAN ROBOT MELAYANG",green) { enableOverlay() }
         addButton(body,"GAMBAR-DALAM-GAMBAR",amber) { enterPip() }
         body.addView(section("PAIRING VPS"))
@@ -109,6 +110,7 @@ import java.util.concurrent.Executors
         alert("POSISI & ORDER",text)
     }
     private fun loadHistory(){io.execute{try{val h=ApiClient.request(this,"/v1/history");runOnUiThread{alert("RIWAYAT 30 HARI",h.optJSONArray("deals")?.toString(2)?:"Belum ada riwayat.")}}catch(e:Exception){runOnUiThread{alert("Riwayat",e.message?:"Bridge offline")}}}}
+    private fun loadAudit(){io.execute{try{val h=ApiClient.request(this,"/v1/audit");runOnUiThread{alert("AUDIT KONTROL",h.optJSONArray("events")?.toString(2)?:"Belum ada aktivitas.")}}catch(e:Exception){runOnUiThread{alert("Audit",e.message?:"Bridge offline")}}}}
     private fun enableOverlay(){
         if(!Settings.canDrawOverlays(this)){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}
         startForegroundService(Intent(this,FloatingRobotService::class.java));Toast.makeText(this,"Robot melayang aktif",Toast.LENGTH_SHORT).show()

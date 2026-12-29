@@ -402,21 +402,25 @@ class MainActivity : Activity() {
                 val market=a.optJSONObject("market")
                 if(market!=null){
                     val spread=market.optInt("spreadPoints",0)
-                    val max=market.optInt("maxSpreadPoints",0)
-                    val guardLimit=if(max>0)max else 120
                     val bid=market.optDouble("bid",0.0)
                     val ask=market.optDouble("ask",0.0)
+                    val aiSpread=s.optJSONObject("aiSpread")
+                    val aiDecision=aiSpread?.optString("decision","HOLD") ?: "HOLD"
+                    val aiReason=aiSpread?.optString("reason","AI spread verdict unavailable") ?: "AI spread verdict unavailable"
+                    val aiFresh=aiSpread?.optBoolean("fresh",false) ?: false
                     marketText.text="BID   "+bid+"\nASK   "+ask+
-                        "\nSPREAD   "+spread+" points\nGUARD   adaptive • median spread + ATR cost"+
+                        "\nSPREAD   "+spread+" points\nAI SPREAD   "+(if(aiFresh)aiDecision else "HOLD / STALE")+
+                        "\nAI REASON   "+aiReason+
                         "\nUsia quote   "+market.optString("tickAgeSeconds","—")+" detik"
-                    candleInfo.text="Timeframe $selectedTimeframe • Spread guard adaptif • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
+                    candleInfo.text="Timeframe "+selectedTimeframe+" • AI spread "+aiDecision+" • ATR M15 "+market.optDouble("atrM15Points",0.0)+" pts"
                     refreshCandleChart()
-                    analysisText.text=when(market.optString("entryBlockReason","UNKNOWN")){
-                        "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • BIAYA SPREAD TIDAK LAYAK\nSpread saat ini tidak lolos evaluasi median historis dan biaya terhadap ATR. Robot menunggu kondisi normal."
+                    analysisText.text=if(!aiFresh || aiDecision!="ALLOW"){
+                        "ENTRY DITAHAN • AI SPREAD HOLD\n"+aiReason
+                    } else when(market.optString("entryBlockReason","UNKNOWN")){
                         "ALGO_TRADING_DISABLED" -> "ENTRY DITAHAN • ALGO TRADING MT5 OFF\nIzin trading otomatis terminal belum aktif."
                         "MT5_DISCONNECTED" -> "ENTRY DITAHAN • MT5 TERPUTUS\nMenunggu koneksi terminal pulih."
                         "NO_FRESH_QUOTE" -> "ENTRY DITAHAN • QUOTE TIDAK FRESH\nMenunggu tick harga terbaru."
-                        else -> "MENUNGGU SINYAL STRATEGI VALID\nMenunggu konfirmasi strategi dan timeframe dari EA. Entry tetap tunduk pada filter spread, margin, dan seluruh batas risiko."
+                        else -> "AI SPREAD ALLOW • MENUNGGU SINYAL ARAH\nAI menilai biaya spread layak, tetapi entry tetap menunggu sinyal arah, konfirmasi timeframe, margin, dan seluruh batas risiko."
                     }
                 } else {
                     marketText.text="Data bid/ask belum tersedia."
@@ -432,7 +436,7 @@ class MainActivity : Activity() {
                     "\nBatas risk: " + risk.optDouble("maxRiskPct",0.0) + "%" +
                     "\nDaily stop: " + risk.optDouble("dailyStopPct",0.0) + "%" +
                     "\nMaks. posisi: " + risk.optInt("maxPositions",0) +
-                    "\nSpread guard: adaptif berdasarkan median historis dan biaya terhadap ATR; tanpa angka cap tetap."
+                    "\nSpread: keputusan AI dinamis dari biaya transaksi, ATR, dan peluang bersih; tanpa batas angka manual."
                     else "Parameter risiko belum tersedia dari VPS."
                 if(risk!=null){
                     if(!riskInput.hasFocus())riskInput.setText(risk.opt("riskPct").toString())
@@ -476,7 +480,7 @@ class MainActivity : Activity() {
             val invalid=RiskPolicy.validate(r,m,d,n)
             if(invalid!=null){alert("Nilai di luar batas aman",invalid);return}
             AlertDialog.Builder(this).setTitle("Konfirmasi perubahan risiko")
-                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5). Spread akan dinilai otomatis berdasarkan median historis dan biaya terhadap ATR.")
+                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5). Spread dinilai AI dari kondisi pasar, volatilitas, biaya transaksi, dan potensi edge tanpa batas min/max manual.")
                 .setNegativeButton("Batal",null).setPositiveButton("Terapkan"){_,_->io.execute{try{
                     val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("confirm",true)
                     ApiClient.request(this,"/v1/settings","POST",body)

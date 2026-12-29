@@ -297,7 +297,7 @@ class MainActivity : Activity() {
         intelligenceText = label("Menunggu candle yang cukup untuk menghitung indikator…",13,white,false)
         card(body,intelligenceText)
         body.addView(section("MULTI-AI • AUTO FAILOVER"))
-        aiText=label("AI menunggu data candlestick live. Auto update setiap 5 menit saat aplikasi terbuka; publisher VPS mencoba setiap 15 menit. Analisis bersifat pendukung, bukan pemicu order otomatis.",13,white,false)
+        aiText=label("AI menunggu data candlestick live. Auto update setiap 5 menit saat aplikasi terbuka; publisher VPS memperbarui keputusan AI sekitar setiap 60 detik. Analisis aplikasi bersifat pemantauan; sinyal EA tetap wajib lolos seluruh proteksi.",13,white,false)
         card(body,aiText)
         addButton(body,"JALANKAN ANALISIS MULTI-AI",amber){loadAiAnalysis()}
         body.addView(section("TRAFIK API & LATENSI REAL"))
@@ -720,7 +720,7 @@ class MainActivity : Activity() {
         aiText.text="Multi-AI sedang menganalisis OHLC live. Urutan failover: Gemini → Groq → OpenRouter → Cloudflare…"
         aiIo.execute{try{
             val aiStarted=android.os.SystemClock.elapsedRealtime()
-            val result=ApiClient.request(this,"/v1/mt5/ai-analysis","POST",JSONObject(),timeoutMs=90000)
+            val result=ApiClient.request(this,"/v1/ai/analysis?timeframe=$selectedTimeframe","GET",timeoutMs=30000)
             lastAiLatencyMs=android.os.SystemClock.elapsedRealtime()-aiStarted
             apiRequestCount.incrementAndGet()
             val answer=result.optString("analysis","AI tidak mengembalikan analisis.")

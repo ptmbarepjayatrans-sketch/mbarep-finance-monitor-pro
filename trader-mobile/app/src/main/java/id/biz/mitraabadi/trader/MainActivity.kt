@@ -233,12 +233,12 @@ class MainActivity : Activity() {
                     val bid=market.optDouble("bid",0.0)
                     val ask=market.optDouble("ask",0.0)
                     marketText.text="BID   "+bid+"\nASK   "+ask+
-                        "\nSPREAD   "+spread+" points / batas "+max+
+                        "\nSPREAD   "+spread+" points\nGUARD   AUTO adaptif • ceiling darurat 350"+
                         "\nUsia quote   "+market.optString("tickAgeSeconds","—")+" detik"
-                    candleInfo.text="Timeframe $selectedTimeframe • Spread adaptif ${market.optInt("maxSpreadPoints",0)} pts • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
+                    candleInfo.text="Timeframe $selectedTimeframe • Spread guard AUTO adaptif • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
                     refreshCandleChart()
                     analysisText.text=when(market.optString("entryBlockReason","UNKNOWN")){
-                        "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • SPREAD TERLALU TINGGI\nSpread "+spread+" points melewati batas "+max+". Robot menunggu spread turun; batas tidak dinaikkan otomatis."
+                        "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • SPREAD DI LUAR AMBANG ADAPTIF\nSpread "+spread+" points melewati ambang dinamis berdasarkan volatilitas dan baseline spread. Robot menunggu kondisi normal."
                         "ALGO_TRADING_DISABLED" -> "ENTRY DITAHAN • ALGO TRADING MT5 OFF\nIzin trading otomatis terminal belum aktif."
                         "MT5_DISCONNECTED" -> "ENTRY DITAHAN • MT5 TERPUTUS\nMenunggu koneksi terminal pulih."
                         "NO_FRESH_QUOTE" -> "ENTRY DITAHAN • QUOTE TIDAK FRESH\nMenunggu tick harga terbaru."

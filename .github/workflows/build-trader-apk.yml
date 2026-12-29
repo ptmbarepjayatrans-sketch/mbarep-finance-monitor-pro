@@ -1,4 +1,5 @@
 name: Build Mitra Abadi Trader APK
+# Rebuild after adaptive-spread and Kotlin compile fix
 on:
   push:
     branches: [mt5-trader-mobile]

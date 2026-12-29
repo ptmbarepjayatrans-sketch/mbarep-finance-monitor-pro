@@ -282,7 +282,7 @@ class MainActivity : Activity() {
             }
         }
         holder.addView(sw)
-        holder.addView(label(if(name=="ea_enabled")"Mengizinkan robot mencari entry otomatis saat sinyal valid." else "Gerbang izin entry utama dari VPS. OFF menghentikan entry baru.",10,muted,false))
+        holder.addView(label(if(name=="ea_enabled")"ON mengaktifkan EA dan Master Gate sekaligus; robot entry hanya saat sinyal dan seluruh proteksi lolos." else "Gerbang pengaman tambahan. OFF menahan seluruh entry baru meskipun EA ON.",10,muted,false))
         parent.addView(holder,marginParams())
         return sw
     }
@@ -314,12 +314,23 @@ class MainActivity : Activity() {
     private fun confirmControl(name:String,enabled:Boolean){
         if(!currentStatus.optBoolean("controlsReady",false)){alert("Kontrol belum aktif","EA belum mengonfirmasi integrasi kontrol. Tidak ada perubahan trading yang dikirim.");return}
         val target=!enabled
+        val previousMaster=currentStatus.optBoolean("masterGateEnabled")
         io.execute{try{
-            ApiClient.request(this,"/v1/control","POST",JSONObject().put("name",name).put("enabled",target).put("confirm",true))
-            runOnUiThread{Toast.makeText(this,if(target)"Robot diaktifkan. Menunggu sinyal valid." else "Entry baru dihentikan.",Toast.LENGTH_SHORT).show();refresh()}
+            if(name=="ea_enabled"){
+                if(target){
+                    ApiClient.request(this,"/v1/control","POST",JSONObject().put("name","master_gate_enabled").put("enabled",true).put("confirm",true))
+                    ApiClient.request(this,"/v1/control","POST",JSONObject().put("name","ea_enabled").put("enabled",true).put("confirm",true))
+                }else{
+                    ApiClient.request(this,"/v1/control","POST",JSONObject().put("name","ea_enabled").put("enabled",false).put("confirm",true))
+                    ApiClient.request(this,"/v1/control","POST",JSONObject().put("name","master_gate_enabled").put("enabled",false).put("confirm",true))
+                }
+            }else{
+                ApiClient.request(this,"/v1/control","POST",JSONObject().put("name",name).put("enabled",target).put("confirm",true))
+            }
+            runOnUiThread{Toast.makeText(this,if(target)"Robot dan gerbang trading diaktifkan. Menunggu sinyal valid." else "EA dan gerbang trading dimatikan; entry baru berhenti.",Toast.LENGTH_SHORT).show();refresh()}
         }catch(e:Exception){runOnUiThread{
             syncingSwitches=true
-            if(name=="ea_enabled")eaSwitch.isChecked=enabled else masterSwitch.isChecked=enabled
+            if(name=="ea_enabled"){eaSwitch.isChecked=enabled;masterSwitch.isChecked=previousMaster}else masterSwitch.isChecked=enabled
             syncingSwitches=false
             alert("Kontrol gagal",e.message?:"API tidak tersedia; status sakelar dikembalikan.")
         }}}

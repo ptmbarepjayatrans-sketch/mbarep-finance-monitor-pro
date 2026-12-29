@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         riskInput=numericField("Risk per transaksi (%)","0.25")
         maxRiskInput=numericField("Batas total risiko (%)","1.0")
         dailyInput=numericField("Batas rugi harian (%)","10")
-        maxPosInput=numericField("Maksimum posisi (1–2)","1",false)
+        maxPosInput=numericField("Maksimum posisi (1–5)","5",false)
         maxSpreadInput=numericField("Batas spread (50–200 points)","120",false)
         body.addView(riskInput,marginParams());body.addView(maxRiskInput,marginParams())
         body.addView(dailyInput,marginParams());body.addView(maxPosInput,marginParams())
@@ -302,11 +302,11 @@ class MainActivity : Activity() {
             val d=dailyInput.text.toString().toDouble()
             val n=maxPosInput.text.toString().toInt()
             val s=maxSpreadInput.text.toString().toInt()
-            if(r !in 0.05..0.5 || m<r || m>1.0 || d !in 1.0..10.0 || n !in 1..2 || s !in 50..200){
-                alert("Nilai di luar batas aman","Risk 0,05–0,50%; total risiko maksimal 1%; daily stop 1–10%; posisi 1–2; spread 50–200 points.");return
+            if(r !in 0.05..0.5 || m<r || m>1.0 || d !in 1.0..10.0 || n !in 1..5 || s !in 50..200){
+                alert("Nilai di luar batas aman","Risk 0,05–0,50%; total risiko maksimal 1%; daily stop 1–10%; posisi 1–5; spread 50–200 points.");return
             }
             AlertDialog.Builder(this).setTitle("Konfirmasi perubahan risiko")
-                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi, spread "+s+" points? Perubahan diterapkan oleh EA saat tick berikutnya.")
+                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5), spread "+s+" points? Perubahan diterapkan oleh EA saat tick berikutnya.")
                 .setNegativeButton("Batal",null).setPositiveButton("Terapkan"){_,_->io.execute{try{
                     val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("maxSpread",s).put("confirm",true)
                     ApiClient.request(this,"/v1/settings","POST",body)

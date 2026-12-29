@@ -27,7 +27,7 @@ private class CandleChartView(context:android.content.Context):View(context){
     private val body=android.graphics.Paint(3).apply{style=android.graphics.Paint.Style.FILL}
     private val text=android.graphics.Paint(3).apply{color=Color.rgb(165,184,207);textSize=22f}
     private val up=Color.rgb(45,210,154); private val down=Color.rgb(246,103,126)
-    fun setBars(items:List<CandleBar>){bars.clear();bars.addAll(items.takeLast(100));invalidate()}
+    fun setBars(items:List<CandleBar>){bars.clear();bars.addAll(items.takeLast(100));animate().cancel();alpha=0.72f;animate().alpha(1f).setDuration(360).start();invalidate()}
     override fun onDraw(canvas:android.graphics.Canvas){
         super.onDraw(canvas);canvas.drawColor(Color.rgb(12,25,42))
         val l=70f;val r=width-14f;val t=18f;val b=height-34f
@@ -500,8 +500,8 @@ class MainActivity : Activity() {
     private fun enterPip(){if(Build.VERSION.SDK_INT>=26)try{enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16,9)).build())}catch(e:Exception){alert("PiP",e.message?:"Tidak didukung")}}
     private fun section(s:String)=label(s,12,amber,true).apply{setPadding(4,18,4,8);letterSpacing=0.08f}
     private fun label(s:String,size:Int,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=size.toFloat();setTextColor(color);if(bold)setTypeface(null,android.graphics.Typeface.BOLD);setPadding(2,5,2,5)}
-    private fun card(parent:LinearLayout,child:View){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,14,16,14);background=GradientDrawable().apply{setColor(panel);cornerRadius=20f;setStroke(1,Color.argb(45,140,175,215))};elevation=3f};box.addView(child);parent.addView(box,marginParams())}
-    private fun addButton(parent:LinearLayout,text:String,color:Int,action:()->Unit){val b=Button(this).apply{this.text=text;setTextColor(Color.rgb(5,15,25));background=GradientDrawable().apply{setColor(color);cornerRadius=18f};isAllCaps=false;textSize=12f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setPadding(12,8,12,8);setOnClickListener{action()}};parent.addView(b,marginParams())}
+    private fun card(parent:LinearLayout,child:View){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,14,16,14);background=GradientDrawable().apply{setColor(panel);cornerRadius=20f;setStroke(1,Color.argb(45,140,175,215))};elevation=3f;alpha=0f;translationY=12f};box.addView(child);parent.addView(box,marginParams());box.animate().alpha(1f).translationY(0f).setDuration(380).setStartDelay((parent.childCount*14L).coerceAtMost(280L)).start()}
+    private fun addButton(parent:LinearLayout,text:String,color:Int,action:()->Unit){val b=Button(this).apply{this.text=text;setTextColor(Color.rgb(5,15,25));background=GradientDrawable().apply{setColor(color);cornerRadius=18f};isAllCaps=false;textSize=12f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setPadding(12,8,12,8);setOnClickListener{animate().scaleX(0.97f).scaleY(0.97f).setDuration(75).withEndAction{animate().scaleX(1f).scaleY(1f).setDuration(110).start();action()}}};parent.addView(b,marginParams())}
     private fun marginParams()=LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,5,0,5)}
     private fun alert(t:String,m:String){AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("Tutup",null).show()}
     override fun onDestroy(){super.onDestroy();io.shutdownNow()}

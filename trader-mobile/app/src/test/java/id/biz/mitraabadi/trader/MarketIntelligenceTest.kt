@@ -27,4 +27,25 @@ class MarketIntelligenceTest {
             else MarketIntelligence.Candle(10.0,11.0,9.0,10.0) }
         assertNull(MarketIntelligence.analyze("M1",candles))
     }
+
+    @Test fun calculatesMacdAndThirtyCandleStructure() {
+        val candles = (0 until 90).map { i ->
+            val close = 2300.0 + i * 0.35
+            MarketIntelligence.Candle(close - 0.1, close + 0.8, close - 0.7, close)
+        }
+        val report = MarketIntelligence.analyze("M15", candles)!!
+        assertTrue(report.macd.isFinite())
+        assertTrue(report.macdSignal.isFinite())
+        assertTrue(report.support < report.resistance)
+        assertTrue(report.confidence in 50..95)
+        assertEquals("M15", report.timeframe)
+    }
+
+    @Test fun rejectsNonFiniteCandle() {
+        val candles = (0 until 60).map { i ->
+            if (i == 59) MarketIntelligence.Candle(10.0, Double.NaN, 9.0, 10.0)
+            else MarketIntelligence.Candle(10.0, 11.0, 9.0, 10.0)
+        }
+        assertNull(MarketIntelligence.analyze("M5", candles))
+    }
 }

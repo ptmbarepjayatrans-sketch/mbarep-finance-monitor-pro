@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var aiText: TextView
     private lateinit var trafficText: TextView
     private lateinit var positionsTable: LinearLayout
+    private lateinit var pendingTable: LinearLayout
     private var selectedTimeframe = "M15"
     private val timeframeButtons = mutableMapOf<String,TextView>()
     private var apiRequestCount = 0
@@ -152,6 +153,9 @@ class MainActivity : Activity() {
         body.addView(tradeAnchor)
         positionsTable=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         card(body,positionsTable)
+        body.addView(section("TABEL PENDING ORDER"))
+        pendingTable=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        card(body,pendingTable)
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
         addButton(body,"ORDER BUY / SELL XAUUSDc",green) { showOrderDialog() }
         addButton(body,"KELOLA TIKET: CLOSE / MODIFY / CANCEL",amber) { showManageDialog() }
@@ -242,7 +246,9 @@ class MainActivity : Activity() {
                     analysisText.text="Belum menerima analisis pasar dari VPS."
                 }
                 updatePositionsTable(a)
+                updatePendingTable(a)
                 trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms\nHeartbeat VPS: ${s.optString("updatedAt","—")}\nQuote age: ${a.optJSONObject("market")?.optString("tickAgeSeconds","—")} detik"
+                if(System.currentTimeMillis()-lastAiRequestAt>60000){lastAiRequestAt=System.currentTimeMillis();loadAiAnalysis()}
                 val risk=s.optJSONObject("risk")
                 riskText.text=if(risk!=null) "Live orders: " + (if(risk.optBoolean("enableLiveOrders"))"ON" else "OFF") +
                     "\nRisk/trade: " + risk.optDouble("riskPct",0.0) + "%" +
@@ -431,6 +437,24 @@ class MainActivity : Activity() {
             positionsTable.addView(row)
             val line=View(this).apply{setBackgroundColor(Color.argb(35,150,175,205));layoutParams=LinearLayout.LayoutParams(-1,1)}
             positionsTable.addView(line)
+        }
+    }
+    private fun updatePendingTable(account:JSONObject){
+        pendingTable.removeAllViews()
+        val head=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf("TICKET / TYPE","VOLUME","PRICE","STATUS").forEach{head.addView(label(it,10,amber,true),LinearLayout.LayoutParams(0,-2,1f))}
+        pendingTable.addView(head)
+        val rows=account.optJSONArray("orders")
+        if(rows==null||rows.length()==0){pendingTable.addView(label("Tidak ada pending order.",12,muted,false));return}
+        for(i in 0 until rows.length()){
+            val p=rows.optJSONObject(i)?:continue
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;setPadding(0,9,0,9)}
+            val type=p.optString("type","—")
+            listOf(p.optString("ticket")+"\n"+type,p.optString("volume"),p.optString("openPrice"),p.optString("state","ACTIVE")).forEachIndexed{idx,value->
+                row.addView(label(value,11,white,idx==0),LinearLayout.LayoutParams(0,-2,1f))
+            }
+            pendingTable.addView(row)
+            pendingTable.addView(View(this).apply{setBackgroundColor(Color.argb(35,150,175,205));layoutParams=LinearLayout.LayoutParams(-1,1)})
         }
     }
     private fun loadAiAnalysis(){

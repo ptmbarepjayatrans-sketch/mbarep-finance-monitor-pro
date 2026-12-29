@@ -144,10 +144,10 @@ class MainActivity : Activity() {
         body.addView(section("LOCAL MULTI-TIMEFRAME INTELLIGENCE"))
         intelligenceText = label("Menunggu candle yang cukup untuk menghitung indikator…",13,white,false)
         card(body,intelligenceText)
-        body.addView(section("CLOUDFLARE AI • MARKET INTELLIGENCE"))
+        body.addView(section("MULTI-AI • AUTO FAILOVER"))
         aiText=label("AI menunggu data candlestick live. Analisis bersifat pendukung, bukan pemicu order otomatis.",13,white,false)
         card(body,aiText)
-        addButton(body,"JALANKAN ANALISIS AI CLOUDFARE",amber){loadAiAnalysis()}
+        addButton(body,"JALANKAN ANALISIS MULTI-AI",amber){loadAiAnalysis()}
         body.addView(section("TRAFIK API & LATENSI REAL"))
         trafficText=label("Mengukur koneksi API dari aplikasi…",12,white,false);card(body,trafficText)
         body.addView(section("SISTEM & KONTROL"))
@@ -506,13 +506,13 @@ class MainActivity : Activity() {
         }
     }
     private fun loadAiAnalysis(){
-        aiText.text="Cloudflare AI sedang menganalisis OHLC live lintas timeframe…"
+        aiText.text="Multi-AI sedang menganalisis OHLC live. Urutan failover: Gemini → Groq → OpenRouter → Cloudflare…"
         io.execute{try{
             val result=ApiClient.request(this,"/v1/ai/analysis?timeframe=$selectedTimeframe")
             apiRequestCount++
             val answer=result.optString("analysis","AI tidak mengembalikan analisis.")
-            runOnUiThread{aiText.text="CLOUDFLARE WORKERS AI • ${result.optString("model","model") }\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}";trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms"}
-        }catch(e:Exception){runOnUiThread{aiText.text="AI belum tersedia: ${e.message?: "bridge belum siap"}. Candlestick dan EA tetap memakai pemeriksaan lokal."}}
+            runOnUiThread{aiText.text="MULTI-AI • ${result.optString("provider","AI failover")} • ${result.optString("model","model")}\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}";trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms"}
+        }catch(e:Exception){runOnUiThread{aiText.text="Semua AI yang terkonfigurasi belum tersedia: ${e.message?: "bridge belum siap"}. Engine indikator lokal dan proteksi EA tetap berjalan."}}
         }
     }
     private fun showPositions(){

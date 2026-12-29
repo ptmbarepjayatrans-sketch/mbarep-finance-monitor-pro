@@ -6,8 +6,8 @@ android {
         applicationId = "id.biz.mitraabadi.trader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.8.0"
+        versionCode = 17
+        versionName = "1.9.0"
     }
     buildTypes {
         getByName("release") {

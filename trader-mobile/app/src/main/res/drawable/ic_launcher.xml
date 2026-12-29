@@ -14,19 +14,19 @@
             <stroke android:width="3dp" android:color="#FFC45B"/>
         </shape>
     </item>
-    <item android:gravity="center" android:width="9dp" android:height="27dp" android:left="0dp" android:top="9dp">
+    <item android:gravity="left|center_vertical" android:left="20dp" android:width="8dp" android:height="22dp">
         <shape android:shape="rectangle">
             <corners android:radius="3dp"/>
             <gradient android:angle="90" android:startColor="#FFE6A4" android:endColor="#D99B36"/>
         </shape>
     </item>
-    <item android:gravity="center" android:width="9dp" android:height="39dp" android:left="0dp" android:top="-3dp">
+    <item android:gravity="center" android:width="8dp" android:height="36dp">
         <shape android:shape="rectangle">
             <corners android:radius="3dp"/>
             <gradient android:angle="90" android:startColor="#FFE6A4" android:endColor="#D99B36"/>
         </shape>
     </item>
-    <item android:gravity="center" android:width="9dp" android:height="20dp" android:left="0dp" android:top="16dp">
+    <item android:gravity="right|center_vertical" android:right="20dp" android:width="8dp" android:height="16dp">
         <shape android:shape="rectangle">
             <corners android:radius="3dp"/>
             <gradient android:angle="90" android:startColor="#FFE6A4" android:endColor="#D99B36"/>

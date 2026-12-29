@@ -455,6 +455,14 @@ class MainActivity : Activity() {
         }}}
     }
     private fun showOrderDialog(){
+        if(!currentStatus.optBoolean("connected",false)||currentStatus.optBoolean("stale",true)){alert("ORDER DITAHAN","Data MT5 belum live atau koneksi tidak sehat. Tunggu data akun dan harga terbaru.");return}
+        if(currentStatus.optBoolean("dailyLossLocked",false)){alert("DAILY STOP AKTIF","Batas rugi harian sudah tercapai. Order manual ditolak.");return}
+        val market=currentStatus.optJSONObject("market")?:JSONObject()
+        val spread=market.optDouble("spreadPoints",Double.POSITIVE_INFINITY)
+        val spreadLimit=market.optInt("maxSpreadPoints",120)
+        if(!spread.isFinite()||spread>spreadLimit){alert("SPREAD TERLALU TINGGI","Spread saat ini ${spread.toInt()} points, batas aman ${spreadLimit} points. Order ditahan.");return}
+        val openCount=currentAccount.optJSONArray("positions")?.length()?:0
+        if(!RiskPolicy.canOpenMore(openCount,5)){alert("BATAS POSISI TERCAPAI","Maksimum 5 posisi aktif. Tutup posisi sebelum membuka yang baru.");return}
         if(!currentStatus.optBoolean("connected")||currentStatus.optBoolean("stale")||!currentStatus.optBoolean("controlsReady")){
             alert("MT5 belum siap","Order ditolak sebelum dikirim: koneksi MT5/EA belum terverifikasi live.");return
         }

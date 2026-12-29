@@ -355,11 +355,11 @@ class MainActivity : Activity() {
                     candleInfo.text="Timeframe $selectedTimeframe • Spread cap $guardLimit pts • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
                     refreshCandleChart()
                     analysisText.text=when(market.optString("entryBlockReason","UNKNOWN")){
-                        "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • SPREAD DI LUAR AMBANG ADAPTIF\nSpread "+spread+" points melewati ambang dinamis berdasarkan volatilitas dan baseline spread. Robot menunggu kondisi normal."
+                        "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • SPREAD MELEBIHI BATAS AKTIF\nSpread "+spread+" points melewati batas aman "+guardLimit+" points. Robot menunggu spread kembali normal."
                         "ALGO_TRADING_DISABLED" -> "ENTRY DITAHAN • ALGO TRADING MT5 OFF\nIzin trading otomatis terminal belum aktif."
                         "MT5_DISCONNECTED" -> "ENTRY DITAHAN • MT5 TERPUTUS\nMenunggu koneksi terminal pulih."
                         "NO_FRESH_QUOTE" -> "ENTRY DITAHAN • QUOTE TIDAK FRESH\nMenunggu tick harga terbaru."
-                        else -> "MENUNGGU SINYAL STRATEGI VALID\nEMA crossover dan RSI pada M15; konfirmasi minimal 6/8 timeframe termasuk H4 dan D1; filter berita USD, spread, margin, serta batas risiko tetap berlaku."
+                        else -> "MENUNGGU SINYAL STRATEGI VALID\nMenunggu konfirmasi strategi dan timeframe dari EA. Entry tetap tunduk pada filter spread, margin, dan seluruh batas risiko."
                     }
                 } else {
                     marketText.text="Data bid/ask belum tersedia."

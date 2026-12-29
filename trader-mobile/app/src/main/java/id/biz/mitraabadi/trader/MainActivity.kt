@@ -27,19 +27,64 @@ import java.util.concurrent.Executors
 private data class CandleBar(val time:Long,val open:Double,val high:Double,val low:Double,val close:Double)
 private class CandleChartView(context:android.content.Context):View(context){
     private val bars=ArrayList<CandleBar>()
+    private var visibleBars=64
+    private var scrollBack=0
+    private var crosshairIndex=-1
     private val grid=android.graphics.Paint(3).apply{color=Color.argb(45,150,175,205);strokeWidth=1f}
     private val wick=android.graphics.Paint(3).apply{strokeWidth=2f;strokeCap=android.graphics.Paint.Cap.ROUND}
     private val body=android.graphics.Paint(3).apply{style=android.graphics.Paint.Style.FILL}
     private val text=android.graphics.Paint(3).apply{color=Color.rgb(165,184,207);textSize=22f}
     private val timeText=android.graphics.Paint(3).apply{color=Color.rgb(125,148,176);textSize=17f}
     private val priceLine=android.graphics.Paint(3).apply{color=Color.argb(190,73,170,255);strokeWidth=1.5f;pathEffect=android.graphics.DashPathEffect(floatArrayOf(8f,6f),0f)}
+    private val crosshair=android.graphics.Paint(3).apply{color=Color.argb(210,255,194,77);strokeWidth=1.4f;pathEffect=android.graphics.DashPathEffect(floatArrayOf(5f,5f),0f)}
     private val up=Color.rgb(45,210,154); private val down=Color.rgb(246,103,126)
-    fun setBars(items:List<CandleBar>){bars.clear();bars.addAll(items.filter{it.open.isFinite()&&it.high.isFinite()&&it.low.isFinite()&&it.close.isFinite()&&it.high>=it.low}.takeLast(100));animate().cancel();alpha=0.72f;animate().alpha(1f).setDuration(360).start();invalidate()}
+    private val scaleDetector=android.view.ScaleGestureDetector(context,object:android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
+        override fun onScale(detector:android.view.ScaleGestureDetector):Boolean{
+            visibleBars=(visibleBars/detector.scaleFactor).toInt().coerceIn(12,100)
+            scrollBack=scrollBack.coerceIn(0,(bars.size-visibleBars).coerceAtLeast(0))
+            invalidate();return true
+        }
+    })
+    private val gestureDetector=android.view.GestureDetector(context,object:android.view.GestureDetector.SimpleOnGestureListener(){
+        override fun onScroll(e1:android.view.MotionEvent?,e2:android.view.MotionEvent,dx:Float,dy:Float):Boolean{
+            val slot=((width-84f)/visibleBars.coerceAtLeast(1)).coerceAtLeast(2f)
+            scrollBack=(scrollBack+(dx/slot).toInt()).coerceIn(0,(bars.size-visibleBars).coerceAtLeast(0))
+            if(e2.x>=70f&&e2.x<=width-14f){
+                val end=(bars.size-scrollBack).coerceIn(1,bars.size)
+                val first=(end-visibleBars).coerceAtLeast(0)
+                val count=(end-first).coerceAtLeast(1)
+                val index=((e2.x-70f)/((width-84f)/count)).toInt().coerceIn(0,count-1)
+                crosshairIndex=first+index
+            }
+            invalidate();return true
+        }
+        override fun onSingleTapUp(e:android.view.MotionEvent):Boolean{
+            val end=(bars.size-scrollBack).coerceIn(1,bars.size)
+            val first=(end-visibleBars).coerceAtLeast(0)
+            val count=(end-first).coerceAtLeast(1)
+            val index=((e.x-70f)/((width-84f)/count)).toInt().coerceIn(0,count-1)
+            crosshairIndex=first+index;invalidate();performClick();return true
+        }
+    })
+    fun setBars(items:List<CandleBar>){
+        bars.clear();bars.addAll(items.filter{it.open.isFinite()&&it.high.isFinite()&&it.low.isFinite()&&it.close.isFinite()&&it.high>=it.low}.takeLast(300))
+        scrollBack=scrollBack.coerceIn(0,(bars.size-visibleBars).coerceAtLeast(0))
+        if(crosshairIndex !in bars.indices)crosshairIndex=-1
+        animate().cancel();alpha=0.72f;animate().alpha(1f).setDuration(360).start();invalidate()
+    }
+    override fun onTouchEvent(event:android.view.MotionEvent):Boolean{
+        scaleDetector.onTouchEvent(event);gestureDetector.onTouchEvent(event)
+        if(event.actionMasked==android.view.MotionEvent.ACTION_UP){performClick()}
+        return true
+    }
+    override fun performClick():Boolean{super.performClick();return true}
     override fun onDraw(canvas:android.graphics.Canvas){
         super.onDraw(canvas);canvas.drawColor(Color.rgb(12,25,42))
         val l=70f;val r=width-14f;val t=18f;val b=height-55f
         if(bars.isEmpty()){canvas.drawText("Menunggu OHLC live dari MT5…",l,t+70,text);return}
-        val shown=bars.takeLast(64)
+        val end=(bars.size-scrollBack).coerceIn(1,bars.size)
+        val first=(end-visibleBars).coerceAtLeast(0)
+        val shown=bars.subList(first,end)
         val low=shown.minOf{it.low};val high=shown.maxOf{it.high};val range=(high-low).coerceAtLeast(0.00001)
         fun y(v:Double)=b-((v-low)/range).toFloat()*(b-t)
         for(i in 0..4){val yy=t+(b-t)*i/4f;canvas.drawLine(l,yy,r,yy,grid);val v=high-(range*i/4.0);canvas.drawText(String.format(java.util.Locale.US,"%.2f",v),4f,yy+7f,text)}
@@ -50,10 +95,15 @@ private class CandleChartView(context:android.content.Context):View(context){
             val top=minOf(y(c.open),y(c.close));val bottom=maxOf(y(c.open),y(c.close))
             canvas.drawRect(x-cw/2,top,x+cw/2,maxOf(top+3f,bottom),body)
         }
-        val last=shown.last()
-        val lastY=y(last.close)
+        val last=shown.last();val lastY=y(last.close)
         canvas.drawLine(l,lastY,r,lastY,priceLine)
         canvas.drawText(String.format(java.util.Locale.US,"%.2f",last.close),l+5f,(lastY-7f).coerceAtLeast(t+18f),text)
+        if(crosshairIndex in first until end){
+            val idx=crosshairIndex-first;val c=bars[crosshairIndex];val x=l+slot*(idx+0.5f)
+            canvas.drawLine(x,t,x,b,crosshair)
+            val info="O ${c.open}  H ${c.high}  L ${c.low}  C ${c.close}"
+            canvas.drawText(info,l,t+16f,timeText)
+        }
         val fmt=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault())
         val firstTime=fmt.format(java.util.Date(shown.first().time*1000))
         val midTime=fmt.format(java.util.Date(shown[shown.size/2].time*1000))
@@ -62,7 +112,7 @@ private class CandleChartView(context:android.content.Context):View(context){
         canvas.drawText(midTime,(l+r)/2f-20f,b+23f,timeText)
         val lastWidth=timeText.measureText(lastTime)
         canvas.drawText(lastTime,r-lastWidth,b+23f,timeText)
-        canvas.drawText("LIVE • ${shown.size} candles",l,b+45f,timeText)
+        canvas.drawText("LIVE • ${shown.size} candles • pinch zoom / geser",l,b+45f,timeText)
     }
 }
 class MainActivity : Activity() {

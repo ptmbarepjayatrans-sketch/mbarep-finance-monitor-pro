@@ -14,7 +14,7 @@ import android.widget.*
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
-// Native owner dashboard for the MT5 bridge.\nclass MainActivity : Activity() {
+// Native owner dashboard for secure MT5 monitoring.\nclass MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var root: LinearLayout
     private lateinit var statusText: TextView

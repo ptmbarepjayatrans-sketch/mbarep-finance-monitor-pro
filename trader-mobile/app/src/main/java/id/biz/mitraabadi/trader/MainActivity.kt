@@ -82,6 +82,8 @@ class MainActivity : Activity() {
         addButton(body,"EA ON / OFF",green) { confirmControl("ea_enabled",currentStatus.optBoolean("eaEnabled")) }
         addButton(body,"GERBANG TRADING APLIKASI ON / OFF",amber) { confirmControl("master_gate_enabled",currentStatus.optBoolean("masterGateEnabled")) }
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
+        addButton(body,"ORDER BUY / SELL XAUUSDc",green) { showOrderDialog() }
+        addButton(body,"KELOLA TIKET: CLOSE / MODIFY / CANCEL",amber) { showManageDialog() }
         addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
         addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
         body.addView(section("PARAMETER RISIKO AKTIF DI VPS"))
@@ -174,6 +176,83 @@ class MainActivity : Activity() {
                 ApiClient.request(this,"/v1/control","POST",JSONObject().put("name",name).put("enabled",!enabled).put("confirm",true))
                 runOnUiThread{Toast.makeText(this,"Perintah diterima",Toast.LENGTH_SHORT).show();refresh()}
             }catch(e:Exception){runOnUiThread{alert("Kontrol gagal",e.message?:"API tidak tersedia")}}}}.show()
+    }
+    private fun showOrderDialog(){
+        if(!currentStatus.optBoolean("connected")||currentStatus.optBoolean("stale")||!currentStatus.optBoolean("controlsReady")){
+            alert("MT5 belum siap","Order ditolak sebelum dikirim: koneksi MT5/EA belum terverifikasi live.");return
+        }
+        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(22,8,22,4)}
+        val side=Spinner(this).apply{adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("BUY","SELL"))}
+        val volume=numericField("Volume lot (ikuti minimum broker)","0.01")
+        val sl=numericField("Stop Loss — harga XAUUSDc","")
+        val tp=numericField("Take Profit — harga XAUUSDc","")
+        box.addView(label("SYMBOL XAUUSDc • AKUN REAL",12,blue,true))
+        box.addView(side,marginParams());box.addView(volume,marginParams());box.addView(sl,marginParams());box.addView(tp,marginParams())
+        box.addView(label("Wajib isi SL dan TP. VPS/EA akan memvalidasi volume broker, spread, margin, daily stop, batas risiko dan status gerbang sebelum order dikirim.",11,amber,false))
+        AlertDialog.Builder(this).setTitle("ORDER MT5 REAL").setView(box)
+            .setNegativeButton("Batal",null).setPositiveButton("LANJUT KONFIRMASI"){_,_->
+                val v=volume.text.toString().toDoubleOrNull();val stop=sl.text.toString().toDoubleOrNull();val take=tp.text.toString().toDoubleOrNull()
+                if(v==null||stop==null||take==null||v<=0||stop<=0||take<=0){alert("Input tidak valid","Volume, SL, dan TP wajib berupa angka positif.");return@setPositiveButton}
+                val action=side.selectedItem.toString()
+                AlertDialog.Builder(this).setTitle("KONFIRMASI ORDER REAL")
+                    .setMessage("$action XAUUSDc • $v lot\nSL: $stop\nTP: $take\n\nPerintah akan dikirim ke MT5. Order hanya dinyatakan berhasil setelah EA mengirim konfirmasi eksekusi.")
+                    .setNegativeButton("Batal",null).setPositiveButton("KIRIM KE MT5"){_,_->sendMobileCommand(JSONObject().put("action",action).put("symbol","XAUUSDc").put("volume",v).put("sl",stop).put("tp",take))}
+                    .show()
+            }.show()
+    }
+    private fun showManageDialog(){
+        if(!currentStatus.optBoolean("connected")||currentStatus.optBoolean("stale")||!currentStatus.optBoolean("controlsReady")){
+            alert("MT5 belum siap","Perintah pengelolaan ditahan karena koneksi MT5/EA belum terverifikasi.");return
+        }
+        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(22,8,22,4)}
+        val action=Spinner(this).apply{adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("CLOSE posisi","MODIFY SL/TP posisi","CANCEL pending order"))}
+        val ticket=numericField("Ticket MT5","",false)
+        val sl=numericField("SL baru (khusus MODIFY)","")
+        val tp=numericField("TP baru (khusus MODIFY)","")
+        box.addView(action,marginParams());box.addView(ticket,marginParams());box.addView(sl,marginParams());box.addView(tp,marginParams())
+        AlertDialog.Builder(this).setTitle("KELOLA TIKET MT5").setView(box)
+            .setNegativeButton("Batal",null).setPositiveButton("LANJUT KONFIRMASI"){_,_->
+                val t=ticket.text.toString().toLongOrNull()
+                if(t==null||t<=0){alert("Ticket tidak valid","Masukkan nomor ticket MT5 yang benar.");return@setPositiveButton}
+                val selected=action.selectedItemPosition
+                val verb=when(selected){0->"CLOSE";1->"MODIFY";else->"CANCEL"}
+                val body=JSONObject().put("action",verb).put("ticket",t).put("symbol","XAUUSDc")
+                if(verb=="MODIFY"){
+                    val stop=sl.text.toString().toDoubleOrNull();val take=tp.text.toString().toDoubleOrNull()
+                    if(stop==null||take==null||stop<=0||take<=0){alert("SL/TP tidak valid","SL dan TP baru wajib angka positif.");return@setPositiveButton}
+                    body.put("sl",stop).put("tp",take)
+                }
+                AlertDialog.Builder(this).setTitle("KONFIRMASI $verb")
+                    .setMessage("Kirim perintah $verb untuk ticket $t ke MT5 real?")
+                    .setNegativeButton("Batal",null).setPositiveButton("KIRIM"){_,_->sendMobileCommand(body)}.show()
+            }.show()
+    }
+    private fun sendMobileCommand(payload:JSONObject){
+        if(!currentStatus.optBoolean("connected")||currentStatus.optBoolean("stale")||!currentStatus.optBoolean("controlsReady")){
+            alert("Perintah dibatalkan","Koneksi MT5 tidak lagi fresh. Tidak ada perintah dikirim.");return
+        }
+        io.execute{
+            try{
+                val id=java.util.UUID.randomUUID().toString()
+                payload.put("id",id).put("confirm",true)
+                val queued=ApiClient.request(this,"/v1/commands","POST",payload)
+                if(!queued.optBoolean("accepted"))throw IllegalStateException("Server tidak menerima perintah")
+                runOnUiThread{alert("PERINTAH DITERIMA VPS","ID $id\nStatus: antrean. Menunggu konfirmasi dari EA/MT5; ini belum berarti order berhasil.")}
+                var last=JSONObject().put("status","QUEUED")
+                val until=System.currentTimeMillis()+50000
+                while(System.currentTimeMillis()<until){
+                    Thread.sleep(2000)
+                    last=ApiClient.request(this,"/v1/commands/$id")
+                    val state=last.optString("status","UNKNOWN").uppercase()
+                    if(state=="SUCCESS"||state=="FAILED"||state=="REJECTED"){
+                        val message="ID $id\nStatus MT5: $state\nTicket: ${last.optLong("ticket",0)}\nDetail: ${last.optString("detail","—")}"
+                        runOnUiThread{alert(if(state=="SUCCESS")"EKSEKUSI DIKONFIRMASI MT5" else "PERINTAH TIDAK DIEKSEKUSI",message);refresh()}
+                        return@execute
+                    }
+                }
+                runOnUiThread{alert("MENUNGGU KONFIRMASI MT5","ID $id\nStatus terakhir: ${last.optString("status","UNKNOWN")}\nBelum ada bukti eksekusi. Jangan kirim ulang sebelum memeriksa status perintah.")}
+            }catch(e:Exception){runOnUiThread{alert("PERINTAH GAGAL",e.message?:"API/VPS tidak tersedia. Tidak ada status sukses yang diasumsikan.")}}
+        }
     }
     private fun showPositions(){
         val arr=currentAccount.optJSONArray("positions")

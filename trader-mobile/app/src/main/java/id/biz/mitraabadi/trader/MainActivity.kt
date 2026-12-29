@@ -1,0 +1,124 @@
+package id.biz.mitraabadi.trader
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.PictureInPictureParams
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.graphics.Color
+import android.view.View
+import android.widget.*
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private val io = Executors.newSingleThreadExecutor()
+    private lateinit var root: LinearLayout
+    private lateinit var statusText: TextView
+    private lateinit var dataText: TextView
+    private lateinit var logText: TextView
+    private lateinit var urlInput: EditText
+    private lateinit var codeInput: EditText
+    private var currentStatus = JSONObject()
+    private var currentAccount = JSONObject()
+    private val bg = Color.rgb(7, 16, 30)
+    private val panel = Color.rgb(17, 31, 50)
+    private val white = Color.rgb(242, 247, 255)
+    private val muted = Color.rgb(154, 174, 200)
+    private val blue = Color.rgb(79, 156, 255)
+    private val green = Color.rgb(45, 205, 145)
+    private val red = Color.rgb(246, 103, 126)
+    private val amber = Color.rgb(255, 194, 77)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = bg; window.navigationBarColor = bg
+        buildUi(); refresh()
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 40)
+        root.postDelayed(object : Runnable {
+            override fun run() { if (!isFinishing) { refresh(); root.postDelayed(this, 10000) } }
+        }, 10000)
+    }
+    private fun buildUi() {
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 22, 20, 12) }
+        header.addView(label("MITRA ABADI TRADER",23,white,true))
+        header.addView(label("PANEL MT5 EXNESS • XAUUSDc",11,muted,true))
+        statusText = label("● OFFLINE / DATA BELUM TERSEDIA",12,red,true); header.addView(statusText); root.addView(header)
+        val scroll = ScrollView(this); val body = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(12,4,12,30) }
+        scroll.addView(body); root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        body.addView(section("RINGKASAN AKUN"))
+        dataText = label("Saldo       —\nEquity      —\nProfit/Loss —\nFree Margin —\nMargin      —\nMargin Level—\n\nBelum ada data live. Pasangkan aplikasi dengan VPS.",15,white,false)
+        card(body,dataText)
+        body.addView(section("SISTEM & KONTROL"))
+        addButton(body,"REFRESH DATA",blue) { refresh() }
+        addButton(body,"EA ON / OFF",green) { confirmControl("ea_enabled",currentStatus.optBoolean("eaEnabled")) }
+        addButton(body,"GERBANG TRADING APLIKASI ON / OFF",amber) { confirmControl("master_gate_enabled",currentStatus.optBoolean("masterGateEnabled")) }
+        addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
+        addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
+        addButton(body,"AKTIFKAN ROBOT MELAYANG",green) { enableOverlay() }
+        addButton(body,"GAMBAR-DALAM-GAMBAR",amber) { enterPip() }
+        body.addView(section("PAIRING VPS"))
+        val cfg=SecretStore.loadConfig(this)
+        urlInput=EditText(this).apply { setText(cfg?.baseUrl ?: ApiClient.defaultUrl()); hint="https://alamat-api"; setHintTextColor(muted); setTextColor(white); setSingleLine(true); setPadding(14,12,14,12); setBackgroundColor(panel) }
+        codeInput=EditText(this).apply { hint="Kode pairing awal (bukan password MT5)"; setHintTextColor(muted); setTextColor(white); setSingleLine(true); inputType=129; setPadding(14,12,14,12); setBackgroundColor(panel) }
+        body.addView(urlInput,marginParams()); body.addView(codeInput,marginParams())
+        addButton(body,"PAIRING AMAN & UJI KONEKSI",blue) {
+            val base=urlInput.text.toString().trim(); val code=codeInput.text.toString().trim()
+            if(code.isBlank()){alert("Pairing","Masukkan kode pairing yang diterbitkan untuk pemilik.");return@addButton}
+            io.execute { try {
+                val session=ApiClient.pair(base,code); SecretStore.saveConfig(this,base,session)
+                runOnUiThread { codeInput.setText(""); Toast.makeText(this,"Perangkat berhasil dipasangkan",Toast.LENGTH_SHORT).show(); refresh() }
+            } catch(e:Exception){runOnUiThread{alert("Pairing gagal",e.message?:"Bridge belum tersedia")}} }
+        }
+        body.addView(section("STATUS TERAKHIR"))
+        logText=label("Belum ada koneksi.",12,muted,false); card(body,logText)
+        body.addView(label("Kontrol entry hanya aktif setelah EA mengonfirmasi integrasi. Semua pengaman SL/TP, daily loss, spread, dan margin tetap berlaku. Tombol gerbang aplikasi tidak mengubah sakelar global Algo Trading MT5.",11,amber,false))
+    }
+    private fun refresh() {
+        if(SecretStore.loadConfig(this)==null){statusText.text="● OFFLINE • BELUM DIPASANGKAN";statusText.setTextColor(red);return}
+        io.execute { try {
+            val s=ApiClient.request(this,"/v1/status"); val a=ApiClient.request(this,"/v1/account")
+            currentStatus=s; currentAccount=a
+            runOnUiThread {
+                statusText.text=if(s.optBoolean("connected")&&!s.optBoolean("stale")) "● TERHUBUNG • DATA LIVE" else "● OFFLINE / DATA KEDALUWARSA"
+                statusText.setTextColor(if(s.optBoolean("connected")&&!s.optBoolean("stale")) green else red)
+                dataText.text="Saldo       ${fmt(a,"balance")} ${a.optString("currency","")}\nEquity      ${fmt(a,"equity")}\nProfit/Loss ${fmt(a,"profit")}\nFree Margin ${fmt(a,"freeMargin")}\nMargin      ${fmt(a,"margin")}\nMargin Level ${fmt(a,"marginLevel")}%\n\nPosisi: ${a.optJSONArray("positions")?.length()?:0} • Pending: ${a.optJSONArray("orders")?.length()?:0}"
+                logText.text="VPS: ${s.optString("vps","—")}\nMT5: ${s.optString("mt5","—")}\nBroker: ${s.optString("broker","—")}\nEA: ${s.optString("ea","—")}\nAlgo Trading MT5: ${if(s.optBoolean("algoTrading"))"Diizinkan" else "Tidak diizinkan"}\nRisk guard: ${if(s.optBoolean("dailyLossLocked"))"TERKUNCI" else "Status normal / menunggu"}\nUpdate: ${s.optString("updatedAt","—")}"
+            }
+        } catch(e:Exception){runOnUiThread{statusText.text="● OFFLINE • ${e.message}";statusText.setTextColor(red);logText.text="Tidak ada data live. Data contoh tidak ditampilkan."}} }
+    }
+    private fun fmt(o:JSONObject,k:String)=if(o.has(k)&&!o.isNull(k)) o.opt(k).toString() else "—"
+    private fun confirmControl(name:String,enabled:Boolean){
+        if(!currentStatus.optBoolean("controlsReady",false)){alert("Kontrol belum aktif","EA belum mengonfirmasi integrasi kontrol. Tidak ada perubahan trading yang dikirim.");return}
+        AlertDialog.Builder(this).setTitle("Konfirmasi tindakan").setMessage("Ubah $name menjadi ${if(enabled)"OFF" else "ON"}? Semua pengaman risiko tetap aktif.")
+            .setNegativeButton("Batal",null).setPositiveButton("Konfirmasi"){_,_->io.execute{try{
+                ApiClient.request(this,"/v1/control","POST",JSONObject().put("name",name).put("enabled",!enabled).put("confirm",true))
+                runOnUiThread{Toast.makeText(this,"Perintah diterima",Toast.LENGTH_SHORT).show();refresh()}
+            }catch(e:Exception){runOnUiThread{alert("Kontrol gagal",e.message?:"API tidak tersedia")}}}}.show()
+    }
+    private fun showPositions(){
+        val arr=currentAccount.optJSONArray("positions")
+        val text=if(arr==null||arr.length()==0)"Tidak ada posisi live." else (0 until arr.length()).joinToString("\n\n"){i->
+            val p=arr.getJSONObject(i); "${p.optString("symbol")} • ${p.optString("type")} • ${p.optString("volume")} lot\nTicket ${p.optString("ticket")} • Open ${p.optString("openPrice")}\nSL ${p.optString("sl")} • TP ${p.optString("tp")} • P/L ${p.optString("profit")}"
+        }
+        alert("POSISI & ORDER",text)
+    }
+    private fun loadHistory(){io.execute{try{val h=ApiClient.request(this,"/v1/history");runOnUiThread{alert("RIWAYAT 30 HARI",h.optJSONArray("deals")?.toString(2)?:"Belum ada riwayat.")}}catch(e:Exception){runOnUiThread{alert("Riwayat",e.message?:"Bridge offline")}}}}
+    private fun enableOverlay(){
+        if(!Settings.canDrawOverlays(this)){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}
+        startForegroundService(Intent(this,FloatingRobotService::class.java));Toast.makeText(this,"Robot melayang aktif",Toast.LENGTH_SHORT).show()
+    }
+    private fun enterPip(){if(Build.VERSION.SDK_INT>=26)try{enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16,9)).build())}catch(e:Exception){alert("PiP",e.message?:"Tidak didukung")}}
+    private fun section(s:String)=label(s,14,blue,true).apply{setPadding(4,18,4,8)}
+    private fun label(s:String,size:Int,color:Int,bold:Boolean)=TextView(this).apply{text=s;textSize=size.toFloat();setTextColor(color);if(bold)setTypeface(null,android.graphics.Typeface.BOLD);setPadding(2,5,2,5)}
+    private fun card(parent:LinearLayout,child:View){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,14,16,14);setBackgroundColor(panel)};box.addView(child);parent.addView(box,marginParams())}
+    private fun addButton(parent:LinearLayout,text:String,color:Int,action:()->Unit){val b=Button(this).apply{this.text=text;setTextColor(Color.BLACK);setBackgroundColor(color);isAllCaps=false;textSize=13f;setOnClickListener{action()}};parent.addView(b,marginParams())}
+    private fun marginParams()=LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,5,0,5)}
+    private fun alert(t:String,m:String){AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("Tutup",null).show()}
+    override fun onDestroy(){super.onDestroy();io.shutdownNow()}
+}

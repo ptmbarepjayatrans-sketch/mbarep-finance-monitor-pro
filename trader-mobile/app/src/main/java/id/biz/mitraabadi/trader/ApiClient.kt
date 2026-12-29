@@ -14,7 +14,7 @@ object ApiClient {
         require(baseUrl.trim().startsWith("https://")) { "Alamat API wajib HTTPS" }
         val conn = (URL(baseUrl.trim().trimEnd('/') + "/v1/auth/pair").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 7000; readTimeout = 7000
-            setRequestProperty("Accept", "application/json"); setRequestProperty("Content-Type", "application/json"); doOutput = true
+            setRequestProperty("Accept", "application/json"); setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) MitraAbadiTrader/1.0"); setRequestProperty("Content-Type", "application/json"); doOutput = true
         }
         try {
             conn.outputStream.use { it.write(JSONObject().put("code", code).toString().toByteArray(Charsets.UTF_8)) }
@@ -31,6 +31,7 @@ object ApiClient {
         val conn = (URL(cfg.baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = 7000; readTimeout = 7000
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) MitraAbadiTrader/1.0")
             setRequestProperty("Authorization", "Bearer ${cfg.token}")
             if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json") }
         }

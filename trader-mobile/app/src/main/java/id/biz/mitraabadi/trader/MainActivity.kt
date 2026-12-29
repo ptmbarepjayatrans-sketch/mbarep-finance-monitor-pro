@@ -169,6 +169,7 @@ class MainActivity : Activity() {
     private var apiRequestCount = 0
     private var lastApiLatencyMs = 0L
     private var lastAiRequestAt = 0L
+    private var aiRequestInFlight = false
     private var syncingSwitches = false
     private lateinit var urlInput: EditText
     private lateinit var codeInput: EditText
@@ -242,7 +243,7 @@ class MainActivity : Activity() {
         intelligenceText = label("Menunggu candle yang cukup untuk menghitung indikator…",13,white,false)
         card(body,intelligenceText)
         body.addView(section("MULTI-AI • AUTO FAILOVER"))
-        aiText=label("AI menunggu data candlestick live. Analisis bersifat pendukung, bukan pemicu order otomatis.",13,white,false)
+        aiText=label("AI menunggu data candlestick live. Auto update setiap 5 menit saat aplikasi terbuka; publisher VPS mencoba setiap 15 menit. Analisis bersifat pendukung, bukan pemicu order otomatis.",13,white,false)
         card(body,aiText)
         addButton(body,"JALANKAN ANALISIS MULTI-AI",amber){loadAiAnalysis()}
         body.addView(section("TRAFIK API & LATENSI REAL"))
@@ -369,7 +370,7 @@ class MainActivity : Activity() {
                 updatePositionsTable(a)
                 updatePendingTable(a)
                 trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms\nHeartbeat VPS: ${s.optString("updatedAt","—")}\nQuote age: ${a.optJSONObject("market")?.optString("tickAgeSeconds","—")} detik"
-                if(System.currentTimeMillis()-lastAiRequestAt>60000){lastAiRequestAt=System.currentTimeMillis();loadAiAnalysis()}
+                if(System.currentTimeMillis()-lastAiRequestAt>=300000L){loadAiAnalysis()}
                 val risk=s.optJSONObject("risk")
                 riskText.text=if(risk!=null) "Live orders: " + (if(risk.optBoolean("enableLiveOrders"))"ON" else "OFF") +
                     "\nRisk/trade: " + risk.optDouble("riskPct",0.0) + "%" +
@@ -650,14 +651,25 @@ class MainActivity : Activity() {
         } catch (_: Exception) { /* Keep the live dashboard usable if local cache is unavailable. */ }
     }
     private fun loadAiAnalysis(){
+        if(aiRequestInFlight)return
+        aiRequestInFlight=true
+        lastAiRequestAt=System.currentTimeMillis()
         aiText.text="Multi-AI sedang menganalisis OHLC live. Urutan failover: Gemini → Groq → OpenRouter → Cloudflare…"
         io.execute{try{
             val result=ApiClient.request(this,"/v1/mt5/ai-analysis","POST",JSONObject(),timeoutMs=90000)
             apiRequestCount++
-            val answer=result.optString("analysis","AI tidak mengembalikan analisis."); if(!result.optBoolean("available",false)) throw IllegalStateException(result.optString("error","Analisis AI belum tersedia"))
+            val answer=result.optString("analysis","AI tidak mengembalikan analisis.")
+            if(!result.optBoolean("available",false))throw IllegalStateException(result.optString("detail",result.optString("error","Analisis AI belum tersedia")))
             localDb.saveAi(result)
-            runOnUiThread{aiText.text="MULTI-AI • ${result.optString("provider","AI failover")} • ${result.optString("model","model")}\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}";trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms"}
-        }catch(e:Exception){runOnUiThread{aiText.text="Semua AI yang terkonfigurasi belum tersedia: ${e.message?: "bridge belum siap"}. Engine indikator lokal dan proteksi EA tetap berjalan."}}
+            runOnUiThread{
+                aiRequestInFlight=false
+                aiText.text="MULTI-AI • ${result.optString("provider","AI failover")} • ${result.optString("model","model")}\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}"
+                trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms"
+            }
+        }catch(e:Exception){runOnUiThread{
+            aiRequestInFlight=false
+            aiText.text="Semua AI yang terkonfigurasi belum tersedia: ${e.message?: "bridge belum siap"}. Engine indikator lokal dan proteksi EA tetap berjalan."
+        }}
         }
     }
     private fun showPositions(){

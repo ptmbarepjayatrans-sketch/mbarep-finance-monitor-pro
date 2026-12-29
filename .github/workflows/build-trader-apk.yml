@@ -1,9 +1,8 @@
 name: Build Mitra Abadi Trader APK
 on:
   push:
-    branches: [mt5-trader-mobile]
+    branches: [main]
     paths:
-      - 'trader-mobile/**'
       - '.github/workflows/build-trader-apk.yml'
   workflow_dispatch:
 permissions:
@@ -14,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: mt5-trader-mobile
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

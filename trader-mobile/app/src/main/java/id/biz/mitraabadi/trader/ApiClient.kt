@@ -41,7 +41,7 @@ object ApiClient {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val raw = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
             if (code !in 200..299) {
-                val detail = try { JSONObject(raw).optString("error", JSONObject(raw).optString("detail", "API error $code")) } catch (_: Exception) { "API error $code" }
+                val detail = try { val obj = JSONObject(raw); obj.optString("detail").takeIf { it.isNotBlank() } ?: obj.optString("error").takeIf { it.isNotBlank() } ?: "API error $code" } catch (_: Exception) { "API error $code" }
                 throw IllegalStateException(detail)
             }
             return JSONObject(raw)

@@ -118,6 +118,27 @@ private class CandleChartView(context:android.content.Context):View(context){
         canvas.drawText("LIVE • ${shown.size} candles • pinch zoom / geser",l,b+45f,timeText)
     }
 }
+private class PerformanceChartView(context:android.content.Context):View(context){
+    private var values:List<Double> = emptyList()
+    private val grid=android.graphics.Paint(3).apply{color=Color.argb(42,150,175,205);strokeWidth=1f}
+    private val line=android.graphics.Paint(3).apply{color=Color.rgb(45,210,154);strokeWidth=3f;style=android.graphics.Paint.Style.STROKE;strokeCap=android.graphics.Paint.Cap.ROUND;strokeJoin=android.graphics.Paint.Join.ROUND}
+    private val zero=android.graphics.Paint(3).apply{color=Color.argb(170,255,194,77);strokeWidth=1.5f;pathEffect=android.graphics.DashPathEffect(floatArrayOf(7f,6f),0f)}
+    private val text=android.graphics.Paint(3).apply{color=Color.rgb(165,184,207);textSize=18f}
+    fun setCurve(items:List<Double>){values=items.filter{it.isFinite()};invalidate()}
+    override fun onDraw(canvas:android.graphics.Canvas){
+        super.onDraw(canvas);canvas.drawColor(Color.rgb(12,25,42))
+        val l=18f;val r=width-18f;val t=22f;val b=height-24f
+        if(values.isEmpty()){canvas.drawText("Belum ada transaksi tertutup untuk kurva equity.",l,t+35f,text);return}
+        val low=minOf(0.0,values.minOrNull()?:0.0);val high=maxOf(0.0,values.maxOrNull()?:0.0);val range=(high-low).coerceAtLeast(0.01)
+        fun y(v:Double)=b-((v-low)/range).toFloat()*(b-t)
+        for(i in 0..3){val yy=t+(b-t)*i/3f;canvas.drawLine(l,yy,r,yy,grid);val v=high-range*i/3.0;canvas.drawText(String.format(java.util.Locale.US,"%.2f",v),l,yy-3f,text)}
+        canvas.drawLine(l,y(0.0),r,y(0.0),zero)
+        val path=android.graphics.Path();val dx=(r-l)/(values.size-1).coerceAtLeast(1)
+        values.forEachIndexed{i,v->val x=l+i*dx;if(i==0)path.moveTo(x,y(v))else path.lineTo(x,y(v))}
+        canvas.drawPath(path,line)
+        canvas.drawText("Cumulative net P/L • ${values.size} closed deals",l,b+18f,text)
+    }
+}
 class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var localDb: LocalTradeDatabase
@@ -137,6 +158,8 @@ class MainActivity : Activity() {
     private lateinit var candleChart: CandleChartView
     private lateinit var candleInfo: TextView
     private lateinit var aiText: TextView
+    private lateinit var performanceText: TextView
+    private lateinit var performanceChart: PerformanceChartView
     private lateinit var intelligenceText: TextView
     private lateinit var trafficText: TextView
     private lateinit var positionsTable: LinearLayout
@@ -163,7 +186,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg; window.navigationBarColor = bg
-        localDb = LocalTradeDatabase(this); buildUi(); setContentView(root); scheduleBackgroundMonitor(); restoreCachedAi(); refresh()
+        localDb = LocalTradeDatabase(this); buildUi(); setContentView(root); scheduleBackgroundMonitor(); restoreCachedAi(); restoreCachedHistory(); refresh()
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 40)
         root.postDelayed(object : Runnable {
@@ -238,6 +261,9 @@ class MainActivity : Activity() {
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
         addButton(body,"ORDER BUY / SELL XAUUSDc",green) { showOrderDialog() }
         addButton(body,"KELOLA TIKET: CLOSE / MODIFY / CANCEL",amber) { showManageDialog() }
+        body.addView(section("STATISTIK PERFORMA HISTORIS"))
+        performanceText=label("Menunggu riwayat transaksi tertutup dari MT5…",13,white,false);card(body,performanceText)
+        performanceChart=PerformanceChartView(this);card(body,performanceChart)
         addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
         addButton(body,"EKSPOR RIWAYAT KE CSV",green) { exportHistoryCsv() }
         addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
@@ -596,6 +622,16 @@ class MainActivity : Activity() {
             pendingTable.addView(View(this).apply{setBackgroundColor(Color.argb(35,150,175,205));layoutParams=LinearLayout.LayoutParams(-1,1)})
         }
     }
+    private fun restoreCachedHistory(){
+        try{val cached=localDb.loadDeals();if(cached.length()>0)updatePerformance(cached)}
+        catch(_:Exception){ /* Keep dashboard live if local history cache is unavailable. */ }
+    }
+    private fun updatePerformance(deals:org.json.JSONArray){
+        val p=PerformanceAnalytics.calculate(deals)
+        val f=java.util.Locale.US
+        performanceText.text="Trade tertutup: ${p.tradeCount}   •   Menang: ${p.wins}   •   Kalah: ${p.losses}\nWin rate: ${String.format(f,\"%.1f\",p.winRate)}%   •   Profit factor: ${String.format(f,\"%.2f\",p.profitFactor)}\nNet P/L: ${String.format(f,\"%.2f\",p.netProfit)}   •   Max drawdown: ${String.format(f,\"%.2f\",p.maxDrawdown)}\nExpectancy/trade: ${String.format(f,\"%.2f\",p.expectancy)}"
+        performanceChart.setCurve(p.equityCurve)
+    }
     private fun restoreCachedAi() {
         try {
             val cached = localDb.latestAi() ?: return
@@ -630,10 +666,10 @@ class MainActivity : Activity() {
         val h=ApiClient.request(this,"/v1/history")
         val deals=h.optJSONArray("deals")?:org.json.JSONArray()
         localDb.saveDeals(deals)
-        runOnUiThread{alert("RIWAYAT 30 HARI • LIVE & TERSIMPAN",deals.toString(2).ifBlank{"Belum ada riwayat."})}
+        runOnUiThread{updatePerformance(deals);alert("RIWAYAT 30 HARI • LIVE & TERSIMPAN",deals.toString(2).ifBlank{"Belum ada riwayat."})}
     }catch(e:Exception){
         val cached=try{localDb.loadDeals()}catch(_:Exception){org.json.JSONArray()}
-        runOnUiThread{alert("RIWAYAT • CACHE LOKAL",if(cached.length()>0)"Koneksi bridge gagal (${e.message?: "offline"}). Menampilkan riwayat terakhir yang tersimpan di perangkat.\n\n"+cached.toString(2) else "Bridge offline dan belum ada riwayat tersimpan.")}
+        runOnUiThread{updatePerformance(cached);alert("RIWAYAT • CACHE LOKAL",if(cached.length()>0)"Koneksi bridge gagal (${e.message?: "offline"}). Menampilkan riwayat terakhir yang tersimpan di perangkat.\n\n"+cached.toString(2) else "Bridge offline dan belum ada riwayat tersimpan.")}
     }}}
     private fun exportHistoryCsv(){
         if(Build.VERSION.SDK_INT<29){alert("Ekspor CSV","Ekspor otomatis ke folder Download membutuhkan Android 10 atau lebih baru.");return}

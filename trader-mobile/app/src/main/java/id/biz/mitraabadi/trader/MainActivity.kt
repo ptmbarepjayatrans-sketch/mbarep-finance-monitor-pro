@@ -302,7 +302,7 @@ class MainActivity : Activity() {
             val invalid=RiskPolicy.validate(r,m,d,n)
             if(invalid!=null){alert("Nilai di luar batas aman",invalid);return}
             AlertDialog.Builder(this).setTitle("Konfirmasi perubahan risiko")
-                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5), spread "+s+" points? Perubahan diterapkan oleh EA saat tick berikutnya.")
+                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5), spread AUTO adaptif (ceiling darurat 350 points)? Perubahan diterapkan oleh EA saat tick berikutnya.")
                 .setNegativeButton("Batal",null).setPositiveButton("Terapkan"){_,_->io.execute{try{
                     val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("spreadMode","AUTO").put("maxSpread",350).put("confirm",true)
                     ApiClient.request(this,"/v1/settings","POST",body)

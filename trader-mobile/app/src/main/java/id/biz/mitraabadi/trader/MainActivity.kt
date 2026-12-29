@@ -184,6 +184,8 @@ private class PerformanceChartView(context:android.content.Context):View(context
 }
 class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
+    private val aiIo = Executors.newSingleThreadExecutor()
+    private val commandIo = Executors.newSingleThreadExecutor()
     private lateinit var localDb: LocalTradeDatabase
     private lateinit var root: LinearLayout
     private lateinit var statusText: TextView
@@ -209,7 +211,8 @@ class MainActivity : Activity() {
     private lateinit var pendingTable: LinearLayout
     private var selectedTimeframe = "M15"
     private val timeframeButtons = mutableMapOf<String,TextView>()
-    private var apiRequestCount = 0
+    private val apiRequestCount = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile private var lastAiLatencyMs = 0L
     private var lastApiLatencyMs = 0L
     private var lastAiRequestAt = 0L
     private var aiRequestInFlight = false
@@ -378,7 +381,7 @@ class MainActivity : Activity() {
             val started=android.os.SystemClock.elapsedRealtime()
             val s=ApiClient.request(this,"/v1/status"); val a=ApiClient.request(this,"/v1/account")
             lastApiLatencyMs=android.os.SystemClock.elapsedRealtime()-started
-            apiRequestCount+=2
+            apiRequestCount.addAndGet(2)
             currentStatus=s; currentAccount=a
             runOnUiThread {
                 val online=s.optBoolean("connected")&&!s.optBoolean("stale")
@@ -421,7 +424,7 @@ class MainActivity : Activity() {
                 }
                 updatePositionsTable(a)
                 updatePendingTable(a)
-                trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms\nHeartbeat VPS: ${s.optString("updatedAt","—")}\nQuote age: ${a.optJSONObject("market")?.optString("tickAgeSeconds","—")} detik"
+                trafficText.text="Request API terukur: ${apiRequestCount.get()} • Latensi terakhir: ${lastApiLatencyMs} ms\nHeartbeat VPS: ${s.optString("updatedAt","—")}\nQuote age: ${a.optJSONObject("market")?.optString("tickAgeSeconds","—")} detik"
                 if(System.currentTimeMillis()-lastAiRequestAt>=300000L){loadAiAnalysis()}
                 val risk=s.optJSONObject("risk")
                 riskText.text=if(risk!=null) "Live orders: " + (if(risk.optBoolean("enableLiveOrders"))"ON" else "OFF") +
@@ -568,7 +571,7 @@ class MainActivity : Activity() {
         if(!currentStatus.optBoolean("connected")||currentStatus.optBoolean("stale")||!currentStatus.optBoolean("controlsReady")){
             alert("Perintah dibatalkan","Koneksi MT5 tidak lagi fresh. Tidak ada perintah dikirim.");return
         }
-        io.execute{
+        commandIo.execute{
             try{
                 val id=java.util.UUID.randomUUID().toString()
                 payload.put("id",id).put("confirm",true)
@@ -715,16 +718,18 @@ class MainActivity : Activity() {
         aiRequestInFlight=true
         lastAiRequestAt=System.currentTimeMillis()
         aiText.text="Multi-AI sedang menganalisis OHLC live. Urutan failover: Gemini → Groq → OpenRouter → Cloudflare…"
-        io.execute{try{
+        aiIo.execute{try{
+            val aiStarted=android.os.SystemClock.elapsedRealtime()
             val result=ApiClient.request(this,"/v1/mt5/ai-analysis","POST",JSONObject(),timeoutMs=90000)
-            apiRequestCount++
+            lastAiLatencyMs=android.os.SystemClock.elapsedRealtime()-aiStarted
+            apiRequestCount.incrementAndGet()
             val answer=result.optString("analysis","AI tidak mengembalikan analisis.")
             if(!result.optBoolean("available",false))throw IllegalStateException(result.optString("detail",result.optString("error","Analisis AI belum tersedia")))
             localDb.saveAi(result)
             runOnUiThread{
                 aiRequestInFlight=false
                 aiText.text="MULTI-AI • ${result.optString("provider","AI failover")} • ${result.optString("model","model")}\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}"
-                trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms"
+                trafficText.text="Request API terukur: ${apiRequestCount.get()} • Latensi dashboard: ${lastApiLatencyMs} ms • Latensi AI: ${lastAiLatencyMs} ms"
             }
         }catch(e:Exception){runOnUiThread{
             aiRequestInFlight=false
@@ -789,5 +794,5 @@ class MainActivity : Activity() {
     private fun addButton(parent:LinearLayout,text:String,color:Int,action:()->Unit){val b=Button(this).apply{this.text=text;setTextColor(Color.rgb(5,15,25));background=GradientDrawable().apply{setColor(color);cornerRadius=18f};isAllCaps=false;textSize=12f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setPadding(12,8,12,8);setOnClickListener{animate().scaleX(0.97f).scaleY(0.97f).setDuration(75).withEndAction{animate().scaleX(1f).scaleY(1f).setDuration(110).start();action()}}};parent.addView(b,marginParams())}
     private fun marginParams()=LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,5,0,5)}
     private fun alert(t:String,m:String){AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("Tutup",null).show()}
-    override fun onDestroy(){super.onDestroy();io.shutdownNow()}
+    override fun onDestroy(){super.onDestroy();io.shutdownNow();aiIo.shutdownNow();commandIo.shutdownNow()}
 }

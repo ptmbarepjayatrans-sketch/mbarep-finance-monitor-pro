@@ -51,9 +51,9 @@ private fun TraderAnalyticsScreen(summary:PerformanceSummary,ai:String,onBack:()
                 item{
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()){
                         Column(Modifier.weight(1f)){
-                            Text("MITRA ABADI • TRADER",11.sp,color=gold,fontWeight=FontWeight.Bold)
-                            Text("Performance Intelligence",26.sp,color=Color.White,fontWeight=FontWeight.ExtraBold)
-                            Text("Statistik dari riwayat MT5 yang tersimpan di perangkat",12.sp,color=muted)
+                            Text("MITRA ABADI • TRADER",fontSize=11.sp,color=gold,fontWeight=FontWeight.Bold)
+                            Text("Performance Intelligence",fontSize=26.sp,color=Color.White,fontWeight=FontWeight.ExtraBold)
+                            Text("Statistik dari riwayat MT5 yang tersimpan di perangkat",fontSize=12.sp,color=muted)
                         }
                         TextButton(onClick=onBack){Text("KEMBALI",color=gold,fontWeight=FontWeight.Bold)}
                     }
@@ -62,9 +62,9 @@ private fun TraderAnalyticsScreen(summary:PerformanceSummary,ai:String,onBack:()
                     val animated by animateFloatAsState(summary.netProfit.toFloat(),tween(900),label="net-profit")
                     Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth().animateContentSize()){
                         Column(Modifier.padding(20.dp)){
-                            Text("CUMULATIVE NET P/L",11.sp,color=muted,fontWeight=FontWeight.Bold)
-                            Text(String.format(Locale.US,"%+.2f",animated),32.sp,color=if(summary.netProfit>=0)mint else Color(0xFFFF7187),fontWeight=FontWeight.ExtraBold)
-                            Text("Bukan jaminan hasil transaksi berikutnya",11.sp,color=muted)
+                            Text("CUMULATIVE NET P/L",fontSize=11.sp,color=muted,fontWeight=FontWeight.Bold)
+                            Text(String.format(Locale.US,"%+.2f",animated),fontSize=32.sp,color=if(summary.netProfit>=0)mint else Color(0xFFFF7187),fontWeight=FontWeight.ExtraBold)
+                            Text("Bukan jaminan hasil transaksi berikutnya",fontSize=11.sp,color=muted)
                         }
                     }
                 }
@@ -89,24 +89,24 @@ private fun TraderAnalyticsScreen(summary:PerformanceSummary,ai:String,onBack:()
                 item{
                     Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(22.dp)){
                         Column(Modifier.padding(18.dp)){
-                            Text("EQUITY CURVE",13.sp,color=gold,fontWeight=FontWeight.Bold)
+                            Text("EQUITY CURVE",fontSize=13.sp,color=gold,fontWeight=FontWeight.Bold)
                             Spacer(Modifier.height(10.dp))
                             EquityCurve(summary.equityCurve,Modifier.fillMaxWidth().height(190.dp))
                             Spacer(Modifier.height(8.dp))
-                            Text("Kurva dihitung dari profit + komisi + swap transaksi tertutup yang tersimpan.",11.sp,color=muted)
+                            Text("Kurva dihitung dari profit + komisi + swap transaksi tertutup yang tersimpan.",fontSize=11.sp,color=muted)
                         }
                     }
                 }
                 item{
                     Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(22.dp)){
                         Column(Modifier.padding(18.dp)){
-                            Text("AI MARKET REPORT TERAKHIR",13.sp,color=gold,fontWeight=FontWeight.Bold)
+                            Text("AI MARKET REPORT TERAKHIR",fontSize=13.sp,color=gold,fontWeight=FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             var expanded by remember{mutableStateOf(false)}
                             val shown=if(expanded)ai else ai.take(360)
                             Text(if(ai.isBlank())"Belum ada laporan AI tersimpan." else shown,color=Color(0xFFE3ECF8),fontSize=13.sp,lineHeight=19.sp)
                             if(ai.length>360){TextButton(onClick={expanded=!expanded}){Text(if(expanded)"RINGKAS" else "BACA SELENGKAPNYA",color=gold)}}
-                            Text("Laporan tersimpan bukan sinyal live terbaru. Periksa waktu analisis sebelum mengambil keputusan.",11.sp,color=muted)
+                            Text("Laporan tersimpan bukan sinyal live terbaru. Periksa waktu analisis sebelum mengambil keputusan.",fontSize=11.sp,color=muted)
                         }
                     }
                 }
@@ -119,9 +119,9 @@ private fun TraderAnalyticsScreen(summary:PerformanceSummary,ai:String,onBack:()
 private fun MetricTile(title:String,value:String,tint:Color,modifier:Modifier=Modifier){
     Card(modifier=modifier,colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(20.dp)){
         Column(Modifier.padding(15.dp)){
-            Text(title,10.sp,color=muted,fontWeight=FontWeight.Bold)
+            Text(title,fontSize=10.sp,color=muted,fontWeight=FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
-            Text(value,20.sp,color=tint,fontWeight=FontWeight.ExtraBold)
+            Text(value,fontSize=20.sp,color=tint,fontWeight=FontWeight.ExtraBold)
         }
     }
 }

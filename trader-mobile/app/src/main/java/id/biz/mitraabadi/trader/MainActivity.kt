@@ -67,6 +67,7 @@ private class CandleChartView(context:android.content.Context):View(context){
 }
 class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
+    private lateinit var localDb: LocalTradeDatabase
     private lateinit var root: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var dataText: TextView
@@ -109,7 +110,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg; window.navigationBarColor = bg
-        buildUi(); setContentView(root); scheduleBackgroundMonitor(); refresh()
+        localDb = LocalTradeDatabase(this); buildUi(); setContentView(root); scheduleBackgroundMonitor(); restoreCachedAi(); refresh()
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 40)
         root.postDelayed(object : Runnable {
@@ -541,12 +542,19 @@ class MainActivity : Activity() {
             pendingTable.addView(View(this).apply{setBackgroundColor(Color.argb(35,150,175,205));layoutParams=LinearLayout.LayoutParams(-1,1)})
         }
     }
+    private fun restoreCachedAi() {
+        try {
+            val cached = localDb.latestAi() ?: return
+            aiText.text = "TERSIMPAN LOKAL • ${cached.optString(\"provider\", \"AI\")} • ${cached.optString(\"model\", \"model\")}\nWaktu: ${cached.optString(\"generatedAt\", \"—\")}\n\n${cached.optString(\"analysis\", \"Belum ada ringkasan.\")}\n\nData ini adalah hasil terakhir yang tersimpan, bukan analisis live terbaru."
+        } catch (_: Exception) { /* Keep the live dashboard usable if local cache is unavailable. */ }
+    }
     private fun loadAiAnalysis(){
         aiText.text="Multi-AI sedang menganalisis OHLC live. Urutan failover: Gemini → Groq → OpenRouter → Cloudflare…"
         io.execute{try{
             val result=ApiClient.request(this,"/v1/mt5/ai-analysis","POST",JSONObject(),timeoutMs=90000)
             apiRequestCount++
             val answer=result.optString("analysis","AI tidak mengembalikan analisis."); if(!result.optBoolean("available",false)) throw IllegalStateException(result.optString("error","Analisis AI belum tersedia"))
+            localDb.saveAi(result)
             runOnUiThread{aiText.text="MULTI-AI • ${result.optString("provider","AI failover")} • ${result.optString("model","model")}\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}";trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms"}
         }catch(e:Exception){runOnUiThread{aiText.text="Semua AI yang terkonfigurasi belum tersedia: ${e.message?: "bridge belum siap"}. Engine indikator lokal dan proteksi EA tetap berjalan."}}
         }
@@ -564,7 +572,15 @@ class MainActivity : Activity() {
         }
         alert("POSISI & PENDING ORDER","POSISI TERBUKA\n"+positions+"\n\nPENDING ORDER\n"+orders)
     }
-    private fun loadHistory(){io.execute{try{val h=ApiClient.request(this,"/v1/history");runOnUiThread{alert("RIWAYAT 30 HARI",h.optJSONArray("deals")?.toString(2)?:"Belum ada riwayat.")}}catch(e:Exception){runOnUiThread{alert("Riwayat",e.message?:"Bridge offline")}}}}
+    private fun loadHistory(){io.execute{try{
+        val h=ApiClient.request(this,"/v1/history")
+        val deals=h.optJSONArray("deals")?:org.json.JSONArray()
+        localDb.saveDeals(deals)
+        runOnUiThread{alert("RIWAYAT 30 HARI • LIVE & TERSIMPAN",deals.toString(2).ifBlank{"Belum ada riwayat."})}
+    }catch(e:Exception){
+        val cached=try{localDb.loadDeals()}catch(_:Exception){org.json.JSONArray()}
+        runOnUiThread{alert("RIWAYAT • CACHE LOKAL",if(cached.length()>0)"Koneksi bridge gagal (${e.message?: \"offline\"}). Menampilkan riwayat terakhir yang tersimpan di perangkat.\n\n"+cached.toString(2) else "Bridge offline dan belum ada riwayat tersimpan.")}
+    }}}
     private fun loadAudit(){io.execute{try{val h=ApiClient.request(this,"/v1/audit");runOnUiThread{alert("AUDIT KONTROL",h.optJSONArray("events")?.toString(2)?:"Belum ada aktivitas.")}}catch(e:Exception){runOnUiThread{alert("Audit",e.message?:"Bridge offline")}}}}
     private fun enableOverlay(){
         if(!Settings.canDrawOverlays(this)){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}

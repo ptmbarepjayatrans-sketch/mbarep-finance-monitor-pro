@@ -19,6 +19,11 @@ class FloatingRobotService : Service() {
     private val handler=Handler(Looper.getMainLooper())
     private val io=Executors.newSingleThreadExecutor()
     private var lastTickets:Set<String>?=null
+    private var lastPositionLevels:Map<String,String>?=null
+    private var lastOrderTickets:Set<String>?=null
+    private var lastRiskLocked:Boolean?=null
+    private var lastEaState:String?=null
+    private var lastOnline:Boolean?=null
     private var offlineNotified=false
     private val poll=object:Runnable{override fun run(){pollStatus();handler.postDelayed(this,30000)}}
     override fun onCreate(){
@@ -42,16 +47,39 @@ class FloatingRobotService : Service() {
         io.execute{
             try{
                 val s=ApiClient.request(this,"/v1/status");val a=ApiClient.request(this,"/v1/account")
-                val tickets=mutableSetOf<String>();val arr=a.optJSONArray("positions")
-                if(arr!=null)for(i in 0 until arr.length())tickets.add(arr.getJSONObject(i).optString("ticket"))
+                val tickets=mutableSetOf<String>()
+                val levels=mutableMapOf<String,String>()
+                val arr=a.optJSONArray("positions")
+                if(arr!=null)for(i in 0 until arr.length()){
+                    val p=arr.getJSONObject(i);val ticket=p.optString("ticket")
+                    tickets.add(ticket);levels[ticket]=p.optString("sl")+"|"+p.optString("tp")
+                }
                 val old=lastTickets
                 if(old!=null){
                     (tickets-old).forEach{notifyUser("Posisi baru terdeteksi","Ticket $it dibuka pada akun MT5.")}
                     (old-tickets).forEach{notifyUser("Posisi berubah","Ticket $it sudah tidak ada pada daftar posisi terbuka.")}
+                    val oldLevels=lastPositionLevels?:emptyMap()
+                    levels.forEach{(ticket,level)->if(oldLevels.containsKey(ticket)&&oldLevels[ticket]!=level)notifyUser("SL/TP berubah","Ticket $ticket: level perlindungan diperbarui.")}
                 }
-                lastTickets=tickets
+                lastTickets=tickets;lastPositionLevels=levels
+                val orderTickets=mutableSetOf<String>();val orders=a.optJSONArray("orders")
+                if(orders!=null)for(i in 0 until orders.length())orderTickets.add(orders.getJSONObject(i).optString("ticket"))
+                val previousOrders=lastOrderTickets
+                if(previousOrders!=null){
+                    (orderTickets-previousOrders).forEach{notifyUser("Pending order baru","Ticket $it ditambahkan.")}
+                    (previousOrders-orderTickets).forEach{notifyUser("Pending order berubah","Ticket $it tidak lagi pending.")}
+                }
+                lastOrderTickets=orderTickets
                 val online=s.optBoolean("connected")&&!s.optBoolean("stale")
-                offlineNotified=!online
+                if(lastOnline==true&&!online&&!offlineNotified)notifyUser("Koneksi MT5 terputus","VPS atau terminal tidak mengirim data live.")
+                if(lastOnline==false&&online)notifyUser("Koneksi MT5 pulih","Data live kembali diterima.")
+                offlineNotified=!online;lastOnline=online
+                val risk=s.optBoolean("dailyLossLocked")
+                if(lastRiskLocked==false&&risk)notifyUser("Proteksi risiko aktif","Daily loss guard menghentikan entry baru.")
+                lastRiskLocked=risk
+                val eaState=s.optString("ea","UNKNOWN")
+                if(lastEaState=="ACTIVE"&&!eaState.startsWith("ACTIVE"))notifyUser("EA berhenti atau tidak terdeteksi","Periksa MT5 dan status Expert Advisor.")
+                lastEaState=if(eaState.startsWith("ACTIVE"))"ACTIVE" else eaState
                 val text=if(online)"MT5 live • ${tickets.size} posisi" else "VPS/MT5 offline atau data kedaluwarsa"
                 val nm=getSystemService(NotificationManager::class.java)
                 nm.notify(2201,Notification.Builder(this,"mab_trader_monitor").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Mitra Abadi Trader").setContentText(text).setOngoing(true).build())

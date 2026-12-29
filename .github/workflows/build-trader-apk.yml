@@ -22,13 +22,13 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build Android APK
-        run: gradle --no-daemon -p trader-mobile :app:assembleDebug
+        run: gradle --no-daemon -p trader-mobile :app:assembleRelease
       - name: Verify APK
         run: |
-          test -s trader-mobile/app/build/outputs/apk/debug/app-debug.apk
+          test -s trader-mobile/app/build/outputs/apk/release/app-release.apk
           file trader-mobile/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: mitra-abadi-trader-debug-apk
+          name: mitra-abadi-trader-release-apk
           path: trader-mobile/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

@@ -346,12 +346,13 @@ class MainActivity : Activity() {
                 if(market!=null){
                     val spread=market.optInt("spreadPoints",0)
                     val max=market.optInt("maxSpreadPoints",0)
+                    val guardLimit=if(max>0)max else 120
                     val bid=market.optDouble("bid",0.0)
                     val ask=market.optDouble("ask",0.0)
                     marketText.text="BID   "+bid+"\nASK   "+ask+
-                        "\nSPREAD   "+spread+" points\nGUARD   AUTO adaptif • ceiling darurat 350"+
+                        "\nSPREAD   "+spread+" points\nGUARD   safe cap "+guardLimit+" points • EA v1.26 adaptive belum diverifikasi"+
                         "\nUsia quote   "+market.optString("tickAgeSeconds","—")+" detik"
-                    candleInfo.text="Timeframe $selectedTimeframe • Spread guard AUTO adaptif • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
+                    candleInfo.text="Timeframe $selectedTimeframe • Spread cap $guardLimit pts • ATR M15 ${market.optDouble("atrM15Points",0.0)} pts"
                     refreshCandleChart()
                     analysisText.text=when(market.optString("entryBlockReason","UNKNOWN")){
                         "SPREAD_TOO_HIGH" -> "ENTRY DITAHAN • SPREAD DI LUAR AMBANG ADAPTIF\nSpread "+spread+" points melewati ambang dinamis berdasarkan volatilitas dan baseline spread. Robot menunggu kondisi normal."
@@ -374,7 +375,7 @@ class MainActivity : Activity() {
                     "\nBatas risk: " + risk.optDouble("maxRiskPct",0.0) + "%" +
                     "\nDaily stop: " + risk.optDouble("dailyStopPct",0.0) + "%" +
                     "\nMaks. posisi: " + risk.optInt("maxPositions",0) +
-                    "\nSpread guard: AUTO adaptif • ceiling darurat 350 points"
+                    "\nSpread guard: safe cap " + risk.optInt("maxSpread",120) + " points • adaptive EA v1.26 belum diverifikasi"
                     else "Parameter risiko belum tersedia dari VPS."
                 if(risk!=null){
                     if(!riskInput.hasFocus())riskInput.setText(risk.opt("riskPct").toString())
@@ -418,9 +419,9 @@ class MainActivity : Activity() {
             val invalid=RiskPolicy.validate(r,m,d,n)
             if(invalid!=null){alert("Nilai di luar batas aman",invalid);return}
             AlertDialog.Builder(this).setTitle("Konfirmasi perubahan risiko")
-                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5), spread AUTO adaptif (ceiling darurat 350 points)? Perubahan diterapkan oleh EA saat tick berikutnya.")
+                .setMessage("Terapkan Risk "+r+"%, batas total "+m+"%, daily stop "+d+"%, maksimum "+n+" posisi (batas keras 5), batas spread konservatif 120 points sampai EA v1.26 terverifikasi aktif? Batas ini mencegah EA lama menerima spread terlalu lebar.")
                 .setNegativeButton("Batal",null).setPositiveButton("Terapkan"){_,_->io.execute{try{
-                    val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("spreadMode","AUTO").put("maxSpread",350).put("confirm",true)
+                    val body=JSONObject().put("riskPct",r).put("maxRiskPct",m).put("dailyStopPct",d).put("maxPositions",n).put("maxSpread",120).put("confirm",true)
                     ApiClient.request(this,"/v1/settings","POST",body)
                     runOnUiThread{Toast.makeText(this,"Pengaturan diterima; menunggu sinkronisasi VPS",Toast.LENGTH_LONG).show();refresh()}
                 }catch(e:Exception){runOnUiThread{alert("Gagal menyimpan",e.message?:"API tidak tersedia")}}}}.show()

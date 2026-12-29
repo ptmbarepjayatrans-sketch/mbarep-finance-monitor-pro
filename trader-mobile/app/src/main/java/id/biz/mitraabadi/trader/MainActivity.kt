@@ -26,23 +26,38 @@ private class CandleChartView(context:android.content.Context):View(context){
     private val wick=android.graphics.Paint(3).apply{strokeWidth=2f;strokeCap=android.graphics.Paint.Cap.ROUND}
     private val body=android.graphics.Paint(3).apply{style=android.graphics.Paint.Style.FILL}
     private val text=android.graphics.Paint(3).apply{color=Color.rgb(165,184,207);textSize=22f}
+    private val timeText=android.graphics.Paint(3).apply{color=Color.rgb(125,148,176);textSize=17f}
+    private val priceLine=android.graphics.Paint(3).apply{color=Color.argb(190,73,170,255);strokeWidth=1.5f;pathEffect=android.graphics.DashPathEffect(floatArrayOf(8f,6f),0f)}
     private val up=Color.rgb(45,210,154); private val down=Color.rgb(246,103,126)
-    fun setBars(items:List<CandleBar>){bars.clear();bars.addAll(items.takeLast(100));animate().cancel();alpha=0.72f;animate().alpha(1f).setDuration(360).start();invalidate()}
+    fun setBars(items:List<CandleBar>){bars.clear();bars.addAll(items.filter{it.open.isFinite()&&it.high.isFinite()&&it.low.isFinite()&&it.close.isFinite()&&it.high>=it.low}.takeLast(100));animate().cancel();alpha=0.72f;animate().alpha(1f).setDuration(360).start();invalidate()}
     override fun onDraw(canvas:android.graphics.Canvas){
         super.onDraw(canvas);canvas.drawColor(Color.rgb(12,25,42))
-        val l=70f;val r=width-14f;val t=18f;val b=height-34f
+        val l=70f;val r=width-14f;val t=18f;val b=height-55f
         if(bars.isEmpty()){canvas.drawText("Menunggu OHLC live dari MT5…",l,t+70,text);return}
-        val low=bars.minOf{it.low};val high=bars.maxOf{it.high};val range=(high-low).coerceAtLeast(0.00001)
-        for(i in 0..4){val y=t+(b-t)*i/4f;canvas.drawLine(l,y,r,y,grid);val v=high-(range*i/4.0);canvas.drawText(String.format(java.util.Locale.US,"%.2f",v),4f,y+7f,text)}
-        val shown=bars.takeLast(64);val slot=(r-l)/shown.size.coerceAtLeast(1);val cw=(slot*0.58f).coerceAtLeast(3f)
+        val shown=bars.takeLast(64)
+        val low=shown.minOf{it.low};val high=shown.maxOf{it.high};val range=(high-low).coerceAtLeast(0.00001)
+        fun y(v:Double)=b-((v-low)/range).toFloat()*(b-t)
+        for(i in 0..4){val yy=t+(b-t)*i/4f;canvas.drawLine(l,yy,r,yy,grid);val v=high-(range*i/4.0);canvas.drawText(String.format(java.util.Locale.US,"%.2f",v),4f,yy+7f,text)}
+        val slot=(r-l)/shown.size.coerceAtLeast(1);val cw=(slot*0.58f).coerceAtLeast(3f)
         shown.forEachIndexed{i,c->
             val x=l+slot*(i+0.5f);val color=if(c.close>=c.open)up else down;wick.color=color;body.color=color
-            fun y(v:Double)=b-((v-low)/range).toFloat()*(b-t)
             canvas.drawLine(x,y(c.high),x,y(c.low),wick)
             val top=minOf(y(c.open),y(c.close));val bottom=maxOf(y(c.open),y(c.close))
             canvas.drawRect(x-cw/2,top,x+cw/2,maxOf(top+3f,bottom),body)
         }
-        canvas.drawText("LIVE • ${shown.size} candles",l,b+25f,text)
+        val last=shown.last()
+        val lastY=y(last.close)
+        canvas.drawLine(l,lastY,r,lastY,priceLine)
+        canvas.drawText(String.format(java.util.Locale.US,"%.2f",last.close),l+5f,(lastY-7f).coerceAtLeast(t+18f),text)
+        val fmt=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault())
+        val firstTime=fmt.format(java.util.Date(shown.first().time*1000))
+        val midTime=fmt.format(java.util.Date(shown[shown.size/2].time*1000))
+        val lastTime=fmt.format(java.util.Date(last.time*1000))
+        canvas.drawText(firstTime,l,b+23f,timeText)
+        canvas.drawText(midTime,(l+r)/2f-20f,b+23f,timeText)
+        val lastWidth=timeText.measureText(lastTime)
+        canvas.drawText(lastTime,r-lastWidth,b+23f,timeText)
+        canvas.drawText("LIVE • ${shown.size} candles",l,b+45f,timeText)
     }
 }
 class MainActivity : Activity() {

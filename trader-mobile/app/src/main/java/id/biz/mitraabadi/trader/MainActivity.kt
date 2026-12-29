@@ -508,7 +508,7 @@ class MainActivity : Activity() {
     private fun loadAiAnalysis(){
         aiText.text="Multi-AI sedang menganalisis OHLC live. Urutan failover: Gemini → Groq → OpenRouter → Cloudflare…"
         io.execute{try{
-            val result=ApiClient.request(this,"/v1/mt5/ai-analysis","POST",JSONObject())
+            val result=ApiClient.request(this,"/v1/mt5/ai-analysis","POST",JSONObject(),timeoutMs=90000)
             apiRequestCount++
             val answer=result.optString("analysis","AI tidak mengembalikan analisis."); if(!result.optBoolean("available",false)) throw IllegalStateException(result.optString("error","Analisis AI belum tersedia"))
             runOnUiThread{aiText.text="MULTI-AI • ${result.optString("provider","AI failover")} • ${result.optString("model","model")}\nTimeframe fokus: $selectedTimeframe\n\n$answer\n\nData MT5: ${result.optString("dataTime","—")}";trafficText.text="Request API terukur: $apiRequestCount • Latensi terakhir: ${lastApiLatencyMs} ms"}

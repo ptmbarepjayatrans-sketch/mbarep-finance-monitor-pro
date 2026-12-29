@@ -194,6 +194,14 @@ class MainActivity : Activity() {
             override fun run() { if (!isFinishing) { refresh(); root.postDelayed(this, 10000) } }
         }, 10000)
     }
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==704&&resultCode==RESULT_OK){
+            val code=data?.getStringExtra("pair_code").orEmpty()
+            if(code.isNotBlank()){codeInput.setText(code);codeInput.setSelection(code.length);Toast.makeText(this,"Kode QR terbaca. Lanjutkan pairing aman.",Toast.LENGTH_SHORT).show()}
+        }
+    }
+
     private fun buildUi() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 22, 20, 12) }
@@ -286,6 +294,7 @@ class MainActivity : Activity() {
         urlInput=EditText(this).apply { setText(cfg?.baseUrl ?: ApiClient.defaultUrl()); hint="https://alamat-api"; setHintTextColor(muted); setTextColor(white); setSingleLine(true); setPadding(14,12,14,12); setBackgroundColor(panel) }
         codeInput=EditText(this).apply { hint="Kode pairing awal (bukan password MT5)"; setHintTextColor(muted); setTextColor(white); setSingleLine(true); inputType=129; setPadding(14,12,14,12); setBackgroundColor(panel) }
         body.addView(urlInput,marginParams()); body.addView(codeInput,marginParams())
+        addButton(body,"SCAN QR PAIRING",green) { startActivityForResult(Intent(this,QrPairActivity::class.java),704) }
         addButton(body,"PAIRING AMAN & UJI KONEKSI",blue) {
             val base=urlInput.text.toString().trim(); val code=codeInput.text.toString().trim()
             if(code.isBlank()){alert("Pairing","Masukkan kode pairing yang diterbitkan untuk pemilik.");return@addButton}

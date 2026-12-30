@@ -145,13 +145,13 @@ class MainActivity : Activity() {
             setOnClickListener { openSelectedAppNotificationSettings() }
         })
         root.addView(TextView(this).apply {
-            text = "SUARA BAHASA INDONESIA • LOKAL"
+            text = "SUARA BAHASA INDONESIA • TTS ANDROID"
             textSize = 18f
             setTextColor(0xFFF3F6FC.toInt())
             setPadding(0, pad, 0, 4)
         })
         root.addView(TextView(this).apply {
-            text = "Menggunakan mesin Text-to-speech Android dan data Bahasa Indonesia yang tersedia di HP. Pemrosesan dilakukan di perangkat tanpa mengirim isi transaksi ke server."
+            text = "Saat ini memakai suara sintetis dari mesin Text-to-speech Android. Ini bukan rekaman suara manusia; karakter suara bergantung pada mesin dan paket suara yang terpasang di HP."
             textSize = 13f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, 4, 0, pad)
@@ -183,7 +183,7 @@ class MainActivity : Activity() {
                     prefs.edit().putString("voice_provider", "local_nina").commit()
                     VoiceAnnouncementManager.enqueue(
                         this@MainActivity, "",
-                        "Halo, ini suara lokal Mitra Abadi. Dana masuk sebesar satu juta dua ratus lima puluh ribu rupiah."
+                        "Halo, ini pengujian suara sintetis Android dari Mitra Abadi. Dana masuk sebesar satu juta dua ratus lima puluh ribu rupiah."
                     )
                     Toast.makeText(this@MainActivity, "Tes suara diproses langsung di perangkat menggunakan mesin suara Android di perangkat.", Toast.LENGTH_LONG).show()
                 }
@@ -194,7 +194,7 @@ class MainActivity : Activity() {
             setOnClickListener { updateStatus(status) }
         })
         root.addView(TextView(this).apply {
-            text = "Privasi: notifikasi aplikasi pilihan diproses di perangkat. PIN, OTP, kata sandi, dan kode verifikasi disaring. Suara dibuat lokal dari model di dalam APK; teks transaksi tidak dikirim ke layanan TTS online dan audio sementara dihapus setelah diputar."
+            text = "Privasi: notifikasi aplikasi pilihan diproses di perangkat. PIN, OTP, kata sandi, dan kode verifikasi disaring. Suara lokal dibuat oleh mesin Text-to-speech Android yang tersedia di HP; teks transaksi tidak dikirim ke layanan TTS online dan audio sementara dihapus setelah diputar."
             textSize = 12f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, pad * 2, 0, 0)
@@ -310,7 +310,7 @@ class MainActivity : Activity() {
         VoiceAnnouncementManager.enqueue(
             this,
             endpoint,
-            "Halo, ini tes suara Mitra Abadi Transport. Bunyi penanda akan terdengar, kemudian suara perempuan membacakan pengumuman transaksi."
+            "Halo, ini tes suara sintetis Android Mitra Abadi Transport. Bunyi penanda akan terdengar, kemudian pengumuman transaksi dibacakan."
         )
         Toast.makeText(this, "Tes suara masuk antrean bersama notifikasi lainnya.", Toast.LENGTH_SHORT).show()
     }

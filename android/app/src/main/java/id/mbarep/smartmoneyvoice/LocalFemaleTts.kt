@@ -42,12 +42,22 @@ object LocalFemaleTts {
                             language == TextToSpeech.LANG_NOT_SUPPORTED) {
                             initError = "Data suara Bahasa Indonesia belum tersedia. Pasang melalui Pengaturan > Text-to-speech."
                         } else {
-                            val voices = tts.voices?.filter { it.locale.language == "id" }.orEmpty()
-                            val female = voices.firstOrNull {
-                                val name = it.name.lowercase(Locale.ROOT)
-                                name.contains("female") || name.contains("woman")
-                            }
-                            if (female != null) tts.voice = female
+                            // Prefer an Indonesian voice that does not require network access.
+                            // Voice names are only hints; Android has no universal gender flag.
+                            val voices = tts.voices
+                                ?.filter { it.locale.language == "id" }
+                                .orEmpty()
+                            val offline = voices.filterNot { it.isNetworkConnectionRequired }
+                            val candidates = if (offline.isNotEmpty()) offline else voices
+                            val preferred = candidates
+                                .sortedWith(
+                                    compareByDescending<android.speech.tts.Voice> {
+                                        val name = it.name.lowercase(Locale.ROOT)
+                                        name.contains("female") || name.contains("woman")
+                                    }.thenByDescending { it.quality }
+                                )
+                                .firstOrNull()
+                            if (preferred != null) tts.voice = preferred
                             initialized = true
                         }
                     }

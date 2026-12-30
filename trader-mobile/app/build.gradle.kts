@@ -5,9 +5,9 @@ android {
     defaultConfig {
         applicationId = "id.biz.mitraabadi.trader"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 29
-        versionName = "1.21.0"
+        targetSdk = 30
+        versionCode = 30
+        versionName = "1.21.1"
     }
     val stableStoreFile = System.getenv("MAB_RELEASE_STORE_FILE")
     val stableStorePassword = System.getenv("MAB_RELEASE_STORE_PASSWORD")

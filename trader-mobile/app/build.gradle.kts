@@ -6,8 +6,8 @@ android {
         applicationId = "id.biz.mitraabadi.trader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.21.1"
+        versionCode = 31
+        versionName = "1.22.0"
     }
     val stableStoreFile = System.getenv("MAB_RELEASE_STORE_FILE")
     val stableStorePassword = System.getenv("MAB_RELEASE_STORE_PASSWORD")

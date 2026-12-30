@@ -25,12 +25,12 @@ class VoiceStudioActivity : Activity() {
             setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xFFE8B94F.toInt())
         })
         root.addView(TextView(this).apply {
-            text = "SUARA BAHASA INDONESIA • MESIN ANDROID"
+            text = "SUARA AI BAHASA INDONESIA • MESIN ANDROID"
             textSize = 12f; gravity = Gravity.CENTER; setTextColor(0xFFDCE6F5.toInt())
             setPadding(0, 8, 0, pad)
         })
         status = TextView(this).apply {
-            text = "Menggunakan mesin Text-to-speech Android. APK lebih kecil; suara mengikuti data bahasa yang tersedia di HP."
+            text = "Menggunakan suara AI Text-to-speech Android tanpa biaya layanan. APK tetap ringan; suara mengikuti paket bahasa yang tersedia di HP."
             textSize = 13f; setTextColor(0xFFE8B94F.toInt()); setPadding(pad, pad, pad, pad)
             setBackgroundResource(R.drawable.mitra_abadi_panel)
         }
@@ -40,7 +40,7 @@ class VoiceStudioActivity : Activity() {
             setTextColor(0xFFE8B94F.toInt()); setPadding(0, 18, 0, 7)
         })
         root.addView(TextView(this).apply {
-            text = "Suara sintetis Bahasa Indonesia dari mesin TTS Android. Pemrosesan di perangkat; dukungan offline mengikuti paket bahasa yang terpasang."
+            text = "Suara AI Bahasa Indonesia dari mesin TTS Android. Utamakan suara offline jika paketnya tersedia; pemrosesan lokal tidak mengirim teks transaksi ke layanan suara."
             textSize = 12f; setTextColor(0xFFB8C5D9.toInt())
         })
         root.addView(TextView(this).apply {
@@ -64,7 +64,7 @@ class VoiceStudioActivity : Activity() {
             }
         })
         root.addView(Button(this).apply {
-            text = "▶ DENGARKAN SUARA BAHASA INDONESIA"
+            text = "▶ DENGARKAN SUARA AI BAHASA INDONESIA"
             setOnClickListener {
                 prefs.edit().putInt("voice_speed", speed.progress).putString("voice_provider", "local_nina").commit()
                 status.text = "Tes suara masuk antrean. Menyiapkan mesin suara Android."

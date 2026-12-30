@@ -77,7 +77,7 @@ class BatterySettingsActivity : Activity() {
         toggle("suppress_promotions", "Abaikan notifikasi promosi", "Utamakan notifikasi transaksi; abaikan promo dan pesan pemasaran")
         toggle("show_single_notification", "Tampilkan satu notifikasi ringkas", "Gunakan satu kartu notifikasi Mitra Abadi untuk peringatan terbaru")
         root.addView(TextView(this).apply {
-            text = "Catatan privasi: PIN, OTP, kata sandi, dan kode verifikasi tetap disaring. Suara Nina sudah tertanam di APK dan diproses lokal tanpa API berbayar. Aplikasi tidak menyimpan riwayat transaksi di server. Fitur pengumuman baterai telah dihapus."
+            text = "Catatan privasi: PIN, OTP, kata sandi, dan kode verifikasi tetap disaring. Suara saat ini menggunakan mesin Text-to-speech Android di perangkat, bukan rekaman manusia yang tertanam di APK. Teks transaksi tidak dikirim ke layanan TTS online saat mode lokal digunakan. Aplikasi tidak menyimpan riwayat transaksi di server."
             textSize = 12f; setTextColor(muted); setPadding(0, pad, 0, pad)
         })
         root.addView(Button(this).apply { text = "KEMBALI KE BERANDA"; setOnClickListener { finish() } })

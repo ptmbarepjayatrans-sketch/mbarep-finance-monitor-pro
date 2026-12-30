@@ -80,4 +80,49 @@ class TransactionTextParserTest {
         assertNull(TransactionTextParser.extractSender("Pengirim: kode OTP 123456"))
     }
 
+    @Test fun spellsIndonesianNumberBoundariesCorrectly() {
+        val cases = listOf(
+            0L to "nol",
+            1L to "satu",
+            10L to "sepuluh",
+            11L to "sebelas",
+            15L to "lima belas",
+            19L to "sembilan belas",
+            20L to "dua puluh",
+            21L to "dua puluh satu",
+            99L to "sembilan puluh sembilan",
+            100L to "seratus",
+            101L to "seratus satu",
+            110L to "seratus sepuluh",
+            111L to "seratus sebelas",
+            1_000L to "seribu",
+            1_001L to "seribu satu",
+            1_010L to "seribu sepuluh",
+            10_000L to "sepuluh ribu",
+            100_000L to "seratus ribu",
+            1_000_000L to "satu juta",
+            1_000_001L to "satu juta satu",
+            1_250_000L to "satu juta dua ratus lima puluh ribu",
+            1_000_000_000L to "satu miliar"
+        )
+        cases.forEach { (number, expected) ->
+            assertEquals("number=$number", expected, TransactionTextParser.numberToIndonesian(number))
+        }
+    }
+
+    @Test fun parsesAmountWithOptionalCurrencyAndSeparators() {
+        assertEquals("seratus dua puluh lima ribu",
+            TransactionTextParser.extractAmount("Nominal 125.000"))
+        assertEquals("seratus dua puluh lima ribu",
+            TransactionTextParser.extractAmount("Nominal IDR 125,000"))
+        assertEquals("seratus dua puluh lima ribu",
+            TransactionTextParser.extractAmount("Rp 125.000"))
+    }
+
+    @Test fun rejectsMalformedAndOutOfRangeAmounts() {
+        assertNull(TransactionTextParser.extractAmount("Rp"))
+        assertNull(TransactionTextParser.extractAmount("Nominal Rp abc"))
+        assertNull(TransactionTextParser.extractAmount("Rp 1.000.000.000.000"))
+    }
+
 }

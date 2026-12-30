@@ -125,3 +125,24 @@ Aplikasi ini ditujukan untuk pemilik dan staf internal, bukan distribusi publik.
 ## Kandidat pengisi suara manusia untuk paket internal
 
 Halaman layanan [Fastwork — Voice Over Wanita Indonesia](https://fastwork.id/user/neyvoice/voice-over-29491846) menampilkan paket komersial Bahasa Indonesia mulai Rp1,2 juta, tetapi deskripsinya perlu dikonfirmasi untuk hak pembundelan audio ke APK internal. [Fiverr — Miftah, Indonesian female voice-over](https://www.fiverr.com/callmemiftah/record-a-professional-indonesian-voice-over) menyatakan commercial rights tersedia sebagai add-on. Kedua halaman ini hanya kandidat; belum ada pemesanan, pembayaran, persetujuan lisensi APK, atau file rekaman yang diterima.
+
+
+
+## Keputusan pemilik: hanya sumber gratis
+
+Pada 30 Desember 2026, pemilik menetapkan bahwa pekerjaan voice pack tidak boleh menimbulkan biaya. Dengan demikian, seluruh opsi voice-over berbayar, dataset berbayar, API berlangganan, dan layanan cloud berbayar dikeluarkan dari rencana.
+
+### Sumber gratis yang boleh diteliti
+
+- [Mozilla Common Voice Scripted Speech 28.0 — Indonesian](https://mozilladatacollective.com/datasets/cmxnw4e4n00dr06mnab5b4b8a) berlisensi CC0-1.0 dan berisi rekaman ujaran Bahasa Indonesia. Dataset berukuran sekitar 1,43 GB dan bersifat multi-penutur. Dataset ini tidak boleh dipakai untuk mengkloning atau meniru suara penutur; jangan mencoba mengidentifikasi penutur. Dataset ini bukan paket voice prompt transaksi dan tidak menjamin satu suara perempuan yang konsisten.
+- [Wikimedia Commons — AmeliaWardani, “tipis”](https://commons.wikimedia.org/wiki/File:LL-Q9240_(ind)-AmeliaWardani-tipis.wav) adalah rekaman kata Bahasa Indonesia dengan transkrip eksplisit dan lisensi CC0. Ini contoh sumber satu kata yang dapat diverifikasi, tetapi tidak cukup untuk pengumuman transaksi.
+- [Wikimedia Commons — Ria Lian, “Pengamatan”](https://commons.wikimedia.org/wiki/File:LL-Q9240_(ind)-Ria_Lian-Pengamatan.wav) juga memiliki transkrip eksplisit dan CC0, tetapi berasal dari pembicara berbeda; jangan digabungkan seolah-olah satu suara.
+- [Wikimedia Commons — Four (number).wav](https://commons.wikimedia.org/wiki/File:Four_(number).wav), [Nine (number).wav](https://commons.wikimedia.org/wiki/File:Nine_(number).wav), dan [Zero (number).wav](https://commons.wikimedia.org/wiki/File:Zero_(number).wav) berstatus CC0 dan masuk kategori rekaman perempuan berbahasa Indonesia. Nama file tidak membuktikan kata yang terdengar; wajib dengarkan dan verifikasi sebelum dipakai.
+
+### Batas implementasi
+
+Tidak boleh memasukkan klip yang belum didengar dan dicocokkan dengan transkrip. Tidak boleh mencampur beberapa pembicara untuk membentuk satu suara perempuan. Tidak boleh mengklaim paket suara manusia telah selesai hanya karena beberapa klip CC0 ditemukan. Jika sumber gratis yang konsisten tidak mencukupi, aplikasi tetap memakai label TTS Android secara jujur sampai tersedia rekaman manusia yang layak; mode rekaman manusia tidak boleh diaktifkan setengah jadi.
+
+### Status biaya
+
+Biaya yang disetujui: Rp0. Tidak ada pemesanan, pembelian, donasi, atau langganan yang dilakukan. Tidak ada opsi berbayar yang boleh dijalankan tanpa instruksi baru yang eksplisit.

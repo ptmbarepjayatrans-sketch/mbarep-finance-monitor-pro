@@ -5,7 +5,7 @@ android {
     defaultConfig {
         applicationId = "id.biz.mitraabadi.trader"
         minSdk = 26
-        targetSdk = 30
+        targetSdk = 35
         versionCode = 30
         versionName = "1.21.1"
     }

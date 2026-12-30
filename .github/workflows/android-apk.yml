@@ -71,11 +71,13 @@ jobs:
               echo "Owner signing key converted and validated"
             else
               rm -f "$KEYSTORE_PATH"
-              echo "::warning::Provided signing key could not be decoded/validated. Continuing with unsigned release candidate; debug APK will still be built."
+              echo "::error::The supplied Android signing key could not be decoded or validated. Refusing to publish an unsigned release."
+              exit 1
             fi
             rm -f "$SOURCE_KEYSTORE"
           else
-            echo "No owner-provided signing secrets; release APK will remain unsigned"
+            echo "::error::Missing owner-controlled Android signing secrets. Refusing to publish an unsigned release."
+            exit 1
           fi
       - name: Build premium debug and release APKs
         working-directory: android

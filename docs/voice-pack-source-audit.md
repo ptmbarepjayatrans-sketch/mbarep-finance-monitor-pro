@@ -146,3 +146,18 @@ Tidak boleh memasukkan klip yang belum didengar dan dicocokkan dengan transkrip.
 ### Status biaya
 
 Biaya yang disetujui: Rp0. Tidak ada pemesanan, pembelian, donasi, atau langganan yang dilakukan. Tidak ada opsi berbayar yang boleh dijalankan tanpa instruksi baru yang eksplisit.
+
+
+
+## Keputusan terbaru pemilik: suara AI diperbolehkan, tetap gratis
+
+Pemilik menyetujui penggunaan suara AI/TTS. Prioritas implementasi berubah dari menunggu rekaman manusia menjadi suara AI Bahasa Indonesia tanpa biaya layanan.
+
+- Mode utama: Android TextToSpeech lokal, tanpa API berbayar, tanpa langganan, dan tanpa mengirim teks transaksi ke server suara.
+- Mesin memilih suara Bahasa Indonesia yang tersedia dan memprioritaskan voice yang tidak memerlukan koneksi jaringan. Jika paket offline tidak tersedia, ketersediaan suara bergantung pada engine/paket TTS perangkat; jangan menjanjikan offline sebelum diuji.
+- Nama voice yang mengandung petunjuk “female/woman” hanya heuristik, bukan jaminan gender. Aplikasi tidak boleh menjanjikan suara perempuan di semua HP.
+- Android 11 membutuhkan deklarasi package visibility untuk layanan TTS pada manifest; deklarasi tersebut telah ditambahkan.
+- Jalur cloud/neural TTS tidak dijadikan default karena dapat mengirim teks transaksi ke pihak ketiga serta ketersediaan dan ketentuan gratisnya tidak dijamin.
+- Pengaturan, tes suara, dan layar utama harus menyebut dengan jujur bahwa ini suara AI/TTS Android.
+
+Biaya yang disetujui tetap Rp0. Tidak ada API berbayar, pembelian, atau langganan.

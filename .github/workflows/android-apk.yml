@@ -13,7 +13,8 @@ on:
       - "trader-mobile/**"
       - ".github/workflows/android-apk.yml"
 concurrency:
-  group: smart-money-voice-android-build-v9
+  # Keep scheduled trader builds separate from Android app builds so they cannot cancel each other.
+  group: smart-money-voice-android-build-v9-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read

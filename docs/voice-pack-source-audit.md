@@ -60,3 +60,44 @@ Untuk hasil yang benar-benar cocok, paket ideal direkam oleh satu pengisi suara 
 ## Keputusan rilis
 
 Belum ada aset rekaman yang dimasukkan ke APK. Jangan mengaktifkan label “suara manusia” atau menyatakan fitur selesai sebelum setiap aset didengar, transkrip diverifikasi, lisensi disetujui, attribution file dibuat, dan playback diuji pada Android 10 serta Android 11. Implementasi Android TextToSpeech yang ada tetap harus diberi label TTS dan tidak boleh menjadi fallback diam-diam untuk mode rekaman manusia.
+
+
+## Spesifikasi paket rekaman final (disiapkan untuk pengisi suara)
+
+Agar suara konsisten dan angka tidak terdengar seperti potongan dari banyak orang, paket final harus direkam oleh **satu pengisi suara perempuan** dalam satu sesi/ruangan dan satu mikrofon. Jangan mencampur klip dari beberapa kontributor.
+
+### Format master
+- WAV PCM, mono, 48 kHz, 24-bit (master); hasil APK dapat dikonversi ke WAV PCM mono 22.05/44.1 kHz atau OGG/Opus setelah uji kualitas.
+- Jarak mikrofon tetap, ruangan senyap, tanpa musik, reverb, noise reduction agresif, atau kompresi yang merusak artikulasi.
+- Sisakan jeda alami di awal/akhir; peak target sekitar -6 dBFS dan loudness diseragamkan pada tahap mastering.
+- Satu file per frasa/angka, nama file stabil, transkrip persis, metadata pembicara, tanggal, persetujuan, dan lisensi tertulis.
+- Pengisi suara harus memberi izin eksplisit untuk pemotongan, normalisasi, distribusi offline di APK, penggunaan komersial, dan pembaruan aplikasi. Persetujuan penggunaan suara bukan izin untuk voice cloning.
+
+### Naskah inti untuk rekaman
+1. Angka dasar: nol sampai sembilan.
+2. Bilangan 10–19: sepuluh, sebelas, dua belas, tiga belas, empat belas, lima belas, enam belas, tujuh belas, delapan belas, sembilan belas.
+3. Puluhan: dua puluh, tiga puluh, empat puluh, lima puluh, enam puluh, tujuh puluh, delapan puluh, sembilan puluh.
+4. Penghubung dan skala: belas, puluh, seratus, seribu, juta, miliar, triliun, rupiah.
+5. Kata pengumuman: transaksi, masuk, diterima, keluar, terkirim, pembayaran, transfer, berhasil, saldo, dari, ke, sebesar, melalui.
+6. Frasa pendek: "Ada transaksi masuk", "Ada transaksi keluar", "Pembayaran berhasil", "Transfer berhasil", "Dana diterima", "Dana terkirim".
+7. Nama bank dan dompet digital yang benar-benar didukung aplikasi, masing-masing direkam dengan pengucapan yang disepakati. Nama merek jangan ditebak dari teks notifikasi.
+8. Variasi pembuka dan penutup singkat agar tidak monoton, tanpa mengubah fakta transaksi.
+
+### Aturan perakitan nominal
+- Parser nominal harus menghasilkan token angka bahasa Indonesia yang benar, bukan sekadar memecah digit satu per satu.
+- Uji nominal 0, 1, 10, 11, 15, 19, 20, 21, 99, 100, 101, 110, 111, 1.000, 1.001, 1.010, 10.000, 100.000, 1.000.000, 1.000.001, 1.250.000, 1.000.000.000, serta batas maksimum parser.
+- Untuk nominal yang memiliki bentuk khusus (seratus, seribu, sebelas), gunakan aturan bahasa Indonesia. Jangan mengucapkan "satu ratus" atau "satu ribu".
+- Jangan memotong/menggabungkan audio pada batas yang menghilangkan konsonan atau membuat jeda tidak wajar. Jika hasil rangkaian terdengar patah, rekam frasa nominal utuh untuk rentang yang sering muncul atau gunakan transisi audio yang sudah diuji.
+
+### Acceptance test sebelum audio dibundel
+- Dua peninjau bahasa Indonesia memeriksa semua transkrip dan mendengar sampel acak.
+- Uji bunyi pada speaker ponsel, earphone, dan volume alarm rendah/tinggi.
+- Uji transaksi masuk/keluar, nominal panjang, notifikasi beruntun, antrean penuh, stop, dan pemulihan listener.
+- Pastikan pengumuman tetap offline, tidak mengirim isi notifikasi ke layanan suara eksternal, dan tidak memutar data sensitif di layar terkunci bila pengaturan privasi mengharuskannya.
+- Sertakan file lisensi/izin dan atribusi yang diwajibkan dalam aset aplikasi.
+
+## Temuan tambahan dari kategori Wikimedia
+
+Kategori Wikimedia Commons tersebut menampilkan 646 item, termasuk banyak file angka dan kalimat finansial/perbankan (misalnya pertanyaan tentang rekening, kartu debit, penarikan uang, dan pembayaran). Sebagian file angka diunggah oleh akun yang sama dan ditandai CC0. Meski demikian, judul file/kategori saja tidak cukup membuktikan kata yang benar-benar diucapkan atau memastikan semua rekaman berasal dari satu suara yang sama. File tidak boleh dianggap sebagai bank kata Bahasa Indonesia siap pakai hanya dari nama file. Perlu pemeriksaan audio dan transkrip per file.
+
+Sumber komersial NCSpeech menyediakan sampel dengan transkrip, metadata gender penutur, WAV asli, serta opsi pengumpulan khusus. Sebelum pembelian, minta penawaran tertulis yang secara eksplisit menyebut penggunaan komersial di aplikasi Android, hak memotong dan mengemas klip, redistribusi offline di APK, jumlah speaker perempuan, dan apakah satu speaker dapat direkam khusus untuk seluruh naskah transaksi. Jangan membeli dataset ASR umum bila kebutuhan sebenarnya adalah voice prompt aplikasi.

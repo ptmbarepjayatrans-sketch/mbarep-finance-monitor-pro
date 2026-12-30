@@ -20,7 +20,7 @@ permissions:
   actions: read
 jobs:
   build:
-    if: github.event_name == 'pull_request' || (github.event_name != 'schedule' && github.ref == 'refs/heads/main')
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -47,7 +47,7 @@ jobs:
       - name: Verify Android SDK
         run: sdkmanager --list_installed
       - name: Prepare owner-provided release signing key
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -88,7 +88,7 @@ jobs:
         working-directory: android
         run: gradle --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug
       - name: Build signed release APK
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         working-directory: android
         run: gradle --no-daemon --stacktrace lintRelease assembleRelease
       - name: Verify debug APK and offline chime asset
@@ -99,7 +99,7 @@ jobs:
           echo "Debug APK size: $(stat -c%s "$DEBUG_APK") bytes"
           sha256sum "$DEBUG_APK"
       - name: Verify signed release APK
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         run: |
           RELEASE_APK=android/app/build/outputs/apk/release/app-release.apk
           test -s "$RELEASE_APK"
@@ -114,7 +114,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Upload signed release APK
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: smart-money-voice-v4.0-signed-release

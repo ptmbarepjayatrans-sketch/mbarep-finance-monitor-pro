@@ -77,7 +77,7 @@ GitHub Actions: https://github.com/ptmbarepjayatrans-sketch/mbarep-finance-monit
 
 ### Voice implementation status
 
-The current `LocalFemaleTts.kt` implementation calls Android `TextToSpeech`. It is not a human recording, and the selected voice can vary by the speech engine installed on each phone. Do not describe this implementation as a genuine recorded female voice. Replacing it with human-recorded Indonesian prompts requires licensed source recordings for the required phrases and number pronunciation, plus an on-device playback/mixing implementation and device tests. Until those assets exist, the human-voice requirement is not complete.
+The current `LocalFemaleTts.kt` implementation calls Android `TextToSpeech`. It is not a human recording, and the selected voice can vary by the speech engine installed on each phone. Do not describe this implementation as a genuine recorded female voice. Replacing it with human-recorded Indonesian prompts requires licensed source recordings for the required phrases and number pronunciation, plus an on-device playback/mixing implementation and device tests. The source review and licensing caveats are tracked in [the human voice source audit](docs/voice-pack-source-audit.md). Candidate clips are not bundled until their spoken content, speaker consistency, audio quality, and redistribution rights are verified. Until those assets exist, the human-voice requirement is not complete.
 
 ### Device validation still required
 

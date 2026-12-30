@@ -110,3 +110,18 @@ Pemeriksaan kode menemukan workflow `.github/workflows/build-edge-neural-voice.y
 Jalur Edge menerima teks pengumuman melalui HTTP POST dan mengembalikan audio MP3. Karena teks pengumuman transaksi dapat memuat nominal, nama, atau informasi rekening, jalur remote tidak boleh dianggap privat/offline. Sebelum diaktifkan untuk transaksi nyata, perlu pemeriksaan syarat layanan, pemrosesan data, retensi, dan persetujuan pengguna. Untuk target akhir yang benar-benar offline, voice pack manusia harus dibundel di APK dan dimainkan secara lokal tanpa mengirim teks transaksi ke server suara.
 
 **Keputusan:** workflow Edge TTS tidak dipakai sebagai pengganti voice pack manusia. Keberadaan suara neural perempuan tidak boleh dipromosikan sebagai rekaman perempuan asli.
+
+
+## Ketentuan penggunaan internal pribadi dan bisnis
+
+Aplikasi ini ditujukan untuk pemilik dan staf internal, bukan distribusi publik. Pembatasan audiens tersebut mengurangi kebutuhan distribusi luas, tetapi **pemakaian untuk operasional bisnis tetap harus diperlakukan sebagai penggunaan komersial**. Karena itu:
+
+- Rekaman CC0 dapat dipakai setelah isi audio, identitas/transkrip, dan kualitasnya benar-benar diverifikasi.
+- Rekaman dari pengisi suara berbayar harus memiliki izin tertulis untuk penggunaan internal bisnis, pemotongan/penyuntingan, penyimpanan offline, dan pembundelan di APK yang dipasang pada perangkat milik bisnis.
+- Tidak perlu meminta hak untuk menjual ulang atau mempublikasikan voice pack kepada pihak lain jika memang tidak akan dilakukan; namun hak memasukkan audio ke APK dan memasang APK pada perangkat operasional tetap harus disebut eksplisit.
+- Jangan mengunggah voice pack ke repositori publik. Simpan aset berizin sebagai aset privat pada proses build, dan jangan memasukkan rekaman pelanggan/transaksi nyata ke materi demonstrasi.
+- Tidak ada pembelian jasa atau dataset yang dilakukan otomatis. Harga dan izin harus disetujui sebelum ada transaksi.
+
+## Kandidat pengisi suara manusia untuk paket internal
+
+Halaman layanan [Fastwork — Voice Over Wanita Indonesia](https://fastwork.id/user/neyvoice/voice-over-29491846) menampilkan paket komersial Bahasa Indonesia mulai Rp1,2 juta, tetapi deskripsinya perlu dikonfirmasi untuk hak pembundelan audio ke APK internal. [Fiverr — Miftah, Indonesian female voice-over](https://www.fiverr.com/callmemiftah/record-a-professional-indonesian-voice-over) menyatakan commercial rights tersedia sebagai add-on. Kedua halaman ini hanya kandidat; belum ada pemesanan, pembayaran, persetujuan lisensi APK, atau file rekaman yang diterima.

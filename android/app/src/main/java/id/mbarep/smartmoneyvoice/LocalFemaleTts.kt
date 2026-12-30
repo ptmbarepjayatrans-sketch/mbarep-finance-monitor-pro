@@ -15,8 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Lightweight on-device TTS adapter. Uses the Android engine and installed
- * Indonesian voice instead of bundling a large neural model in the APK.
+ * Free on-device AI/TTS adapter. Prefers an installed Indonesian voice that
+ * works without network access; no paid API or remote transaction-text upload.
  */
 object LocalFemaleTts {
     private const val TAG = "LocalFemaleTts"

@@ -257,20 +257,23 @@ class MainActivity : Activity() {
         }
         brandRow.addView(logo, LinearLayout.LayoutParams(58,58).apply { rightMargin = 14 })
         val brandTitles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandTitles.addView(label("MITRA ABADI",22,white,true))
-        brandTitles.addView(label("TRADER • MT5 COMMAND CENTER",10,muted,true))
-        brandTitles.addView(label("ULTIMATE EDITION • REAL ACCOUNT",9,amber,true))
+        brandTitles.addView(label("Easy GOLD MT5",23,amber,true))
+        brandTitles.addView(label("AUTO TRADING EXPERT ADVISOR",10,white,true))
+        brandTitles.addView(label("XAUUSDc • EXNESS • VPS CONNECTED",9,muted,true))
         brandRow.addView(brandTitles, LinearLayout.LayoutParams(0,-2,1f))
         header.addView(brandRow)
         ObjectAnimator.ofFloat(logo, View.ROTATION, -3f, 3f, -3f).apply { duration = 5200; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start() }
         ObjectAnimator.ofFloat(logo, View.SCALE_X, 0.96f, 1.04f, 0.96f).apply { duration = 3100; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start() }
         ObjectAnimator.ofFloat(logo, View.SCALE_Y, 0.96f, 1.04f, 0.96f).apply { duration = 3100; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start() }
         header.addView(PremiumPulseBanner(this), LinearLayout.LayoutParams(-1,(72*resources.displayMetrics.density).toInt()).apply { topMargin = (12*resources.displayMetrics.density).toInt() })
-        header.addView(label("EXNESS REAL • XAUUSDc",11,blue,true))
+        header.addView(label("TRADING OTOMATIS • DATA LIVE DARI VPS/MT5",11,blue,true))
         statusText = label("● OFFLINE / DATA BELUM TERSEDIA",12,red,true); header.addView(statusText); root.addView(header)
         val scroll = ScrollView(this); val body = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(12,4,12,30) }
         scroll.addView(body); root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-        val overviewAnchor=section("RINGKASAN AKUN")
+        body.addView(section("KONTROL ROBOT • AUTO / MASTER GATE"))
+        eaSwitch = addToggle(body,"EA MASTER • AUTO ENTRY","ea_enabled",green)
+        masterSwitch = addToggle(body,"MASTER TRADING GATE","master_gate_enabled",amber)
+        val overviewAnchor=section("RINGKASAN AKUN • LIVE MT5")
         body.addView(overviewAnchor)
         dataText = label("Saldo       —\nEquity      —\nProfit/Loss —\nFree Margin —\nMargin      —\nMargin Level—\n\nBelum ada data live. Pasangkan aplikasi dengan VPS.",15,white,false)
         card(body,dataText)
@@ -302,9 +305,7 @@ class MainActivity : Activity() {
         body.addView(section("TRAFIK API & LATENSI REAL"))
         trafficText=label("Mengukur koneksi API dari aplikasi…",12,white,false);card(body,trafficText)
         body.addView(section("SISTEM & KONTROL"))
-        addButton(body,"REFRESH DATA",blue) { refresh() }
-        eaSwitch = addToggle(body,"EA AUTOMATIC ENTRY","ea_enabled",green)
-        masterSwitch = addToggle(body,"MASTER TRADING GATE","master_gate_enabled",amber)
+        addButton(body,"REFRESH DATA SEKARANG",blue) { refresh() }
         val tradeAnchor=section("POSISI AKTIF & PENDING ORDER")
         body.addView(tradeAnchor)
         positionsTable=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
@@ -315,14 +316,29 @@ class MainActivity : Activity() {
         addButton(body,"POSISI & PENDING ORDER",blue) { showPositions() }
         addButton(body,"ORDER BUY / SELL XAUUSDc",green) { showOrderDialog() }
         addButton(body,"KELOLA TIKET: CLOSE / MODIFY / CANCEL",amber) { showManageDialog() }
-        body.addView(section("STATISTIK PERFORMA HISTORIS"))
+        val chartAnchor=section("CHART & ANALISIS PERFORMA")
+        body.addView(chartAnchor)
         performanceText=label("Menunggu riwayat transaksi tertutup dari MT5…",13,white,false);card(body,performanceText)
         performanceChart=PerformanceChartView(this);card(body,performanceChart)
         addButton(body,"RIWAYAT TRANSAKSI",blue) { loadHistory() }
         addButton(body,"EKSPOR RIWAYAT KE CSV",green) { exportHistoryCsv() }
         addButton(body,"ANALISIS PERFORMA PREMIUM",amber) { startActivity(Intent(this,AdvancedAnalyticsActivity::class.java)) }
         addButton(body,"LOG AKTIVITAS KONTROL",blue) { loadAudit() }
-        val settingsAnchor=section("PARAMETER RISIKO AKTIF DI VPS")
+        val toolsAnchor=section("TOOLS & UTILITAS")
+        body.addView(toolsAnchor)
+        val toolsGrid=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        fun addToolRow(leftTitle:String,leftSub:String,leftAction:()->Unit,rightTitle:String,rightSub:String,rightAction:()->Unit){
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+            row.addView(toolCard(leftTitle,leftSub,leftAction),LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
+            row.addView(toolCard(rightTitle,rightSub,rightAction),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=5})
+            toolsGrid.addView(row,marginParams())
+        }
+        addToolRow("Analisis & Laporan","Statistik, equity curve, laporan premium",{startActivity(Intent(this,AdvancedAnalyticsActivity::class.java))},"Riwayat Trading","Transaksi tertutup dan histori MT5",{loadHistory()})
+        addToolRow("Ekspor Laporan","Unduh riwayat dalam CSV",{exportHistoryCsv()},"Jurnal Aktivitas","Audit kontrol EA dan sistem",{loadAudit()})
+        addToolRow("Koneksi VPS & MT5","Pairing QR dan uji koneksi",{scroll.post{scroll.smoothScrollTo(0,urlInput.top)}},"Pengaturan Risiko","Risk, batas total, maksimum posisi",{scroll.post{scroll.smoothScrollTo(0,riskInput.top)}})
+        addToolRow("Robot Melayang","Aktifkan panel floating",{enableOverlay()},"Mode Picture-in-Picture","Pantau status di jendela kecil",{enterPip()})
+        card(body,toolsGrid)
+        val settingsAnchor=section("PENGATURAN LANJUTAN • PARAMETER RISIKO VPS")
         body.addView(settingsAnchor)
         riskText=label("Memuat parameter risiko...",13,white,false);card(body,riskText)
         riskInput=numericField("Risk per transaksi (%)","0.25")
@@ -351,12 +367,17 @@ class MainActivity : Activity() {
         logText=label("Belum ada koneksi.",12,muted,false); card(body,logText)
         body.addView(label("Kontrol entry hanya aktif setelah EA mengonfirmasi integrasi. Semua pengaman SL/TP, daily loss, spread, dan margin tetap berlaku. Tombol gerbang aplikasi tidak mengubah sakelar global Algo Trading MT5.",11,amber,false))
         val nav=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=android.view.Gravity.CENTER; setPadding(6,6,6,6); background=GradientDrawable().apply{setColor(Color.rgb(10,22,39));setStroke(1,Color.argb(65,115,160,205))} }
-        val items=listOf("HOME" to overviewAnchor,"MARKET" to marketAnchor,"TRADE" to tradeAnchor,"SETTING" to settingsAnchor)
+        val items=listOf("⌂\nHOME" to overviewAnchor,"▥\nCHART" to chartAnchor,"⇄\nTRADING" to tradeAnchor,"⚒\nTOOLS" to toolsAnchor,"⋯\nMORE" to settingsAnchor)
         for((name,target) in items){
             val item=TextView(this).apply { text=name; textSize=10f; gravity=android.view.Gravity.CENTER; setTextColor(Color.rgb(190,213,235)); typeface=android.graphics.Typeface.DEFAULT_BOLD; setPadding(4,12,4,12); setOnClickListener{scroll.post{scroll.smoothScrollTo(0,target.top)}} }
             nav.addView(item,LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(nav,LinearLayout.LayoutParams(-1,-2))
+    }
+
+    private fun toolCard(title:String,subtitle:String,action:()->Unit):View{
+        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=android.view.Gravity.CENTER_VERTICAL;minimumHeight=(82*resources.displayMetrics.density).toInt();setPadding(13,12,13,12);background=GradientDrawable().apply{setColor(Color.rgb(13,30,53));cornerRadius=18f;setStroke(1,Color.argb(130,54,126,225))};isClickable=true;isFocusable=true;elevation=3f}
+        box.addView(label(title,13,white,true));box.addView(label(subtitle,10,muted,false));box.setOnClickListener{action()};return box
     }
 
     private fun scheduleBackgroundMonitor() {

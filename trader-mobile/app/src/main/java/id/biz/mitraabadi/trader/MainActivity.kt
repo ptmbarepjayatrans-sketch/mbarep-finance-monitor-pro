@@ -405,8 +405,13 @@ class MainActivity : Activity() {
             currentStatus=s; currentAccount=a
             runOnUiThread {
                 val online=s.optBoolean("connected")&&!s.optBoolean("stale")
-                statusText.text=if(online) "● TERHUBUNG • DATA LIVE" else "● OFFLINE / DATA KEDALUWARSA"
-                statusText.setTextColor(if(online) green else red)
+                val dailyLocked=s.optBoolean("dailyLossLocked")
+                statusText.text=when {
+                    !online -> "● OFFLINE / DATA KEDALUWARSA"
+                    dailyLocked -> "● PROTEKSI DAILY LOSS AKTIF • ENTRY TERKUNCI"
+                    else -> "● TERHUBUNG • DATA LIVE"
+                }
+                statusText.setTextColor(if(!online) red else if(dailyLocked) amber else green)
                 syncingSwitches=true
                 eaSwitch.isChecked=s.optBoolean("eaEnabled")
                 masterSwitch.isChecked=s.optBoolean("masterGateEnabled")
@@ -434,7 +439,9 @@ class MainActivity : Activity() {
                         "\nUsia quote   "+market.optString("tickAgeSeconds","—")+" detik"
                     candleInfo.text="Timeframe "+selectedTimeframe+" • AI spread "+aiDecision+" • ATR M15 "+market.optDouble("atrM15Points",0.0)+" pts"
                     refreshCandleChart()
-                    analysisText.text=if(!aiFresh || aiDecision!="ALLOW"){
+                    analysisText.text=if(dailyLocked){
+                        "ENTRY DITAHAN • DAILY LOSS GUARD AKTIF\nBatas kerugian harian telah tercapai. EA harus menahan entry baru; posisi yang masih terbuka tetap dikelola sesuai SL/TP."
+                    } else if(!aiFresh || aiDecision!="ALLOW"){
                         "ENTRY DITAHAN • AI SPREAD HOLD\n"+aiReason
                     } else when(market.optString("entryBlockReason","UNKNOWN")){
                         "ALGO_TRADING_DISABLED" -> "ENTRY DITAHAN • ALGO TRADING MT5 OFF\nIzin trading otomatis terminal belum aktif."

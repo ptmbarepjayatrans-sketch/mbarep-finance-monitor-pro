@@ -145,13 +145,13 @@ class MainActivity : Activity() {
             setOnClickListener { openSelectedAppNotificationSettings() }
         })
         root.addView(TextView(this).apply {
-            text = "SUARA BAHASA INDONESIA • TTS ANDROID"
+            text = "SUARA AI BAHASA INDONESIA • TTS ANDROID"
             textSize = 18f
             setTextColor(0xFFF3F6FC.toInt())
             setPadding(0, pad, 0, 4)
         })
         root.addView(TextView(this).apply {
-            text = "Saat ini memakai suara sintetis dari mesin Text-to-speech Android. Ini bukan rekaman suara manusia; karakter suara bergantung pada mesin dan paket suara yang terpasang di HP."
+            text = "Menggunakan suara AI Text-to-speech dari mesin Android tanpa biaya layanan. Prioritaskan paket suara Bahasa Indonesia offline yang tersedia di HP; kualitas dan karakter suara bergantung pada mesin/paket suara perangkat."
             textSize = 13f
             setTextColor(0xFFB8C5D9.toInt())
             setPadding(0, 4, 0, pad)
@@ -170,7 +170,7 @@ class MainActivity : Activity() {
                     .putBoolean("voice_enabled", voiceEnabled.isChecked)
                     .putBoolean("online_voice_consent", false)
                     .commit()
-                Toast.makeText(this@MainActivity, "Mode suara lokal gratis disimpan.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Mode suara AI lokal gratis disimpan.", Toast.LENGTH_SHORT).show()
                 updateStatus(status)
             }
         })

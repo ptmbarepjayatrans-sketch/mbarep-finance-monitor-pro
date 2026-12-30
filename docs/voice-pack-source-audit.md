@@ -101,3 +101,12 @@ Agar suara konsisten dan angka tidak terdengar seperti potongan dari banyak oran
 Kategori Wikimedia Commons tersebut menampilkan 646 item, termasuk banyak file angka dan kalimat finansial/perbankan (misalnya pertanyaan tentang rekening, kartu debit, penarikan uang, dan pembayaran). Sebagian file angka diunggah oleh akun yang sama dan ditandai CC0. Meski demikian, judul file/kategori saja tidak cukup membuktikan kata yang benar-benar diucapkan atau memastikan semua rekaman berasal dari satu suara yang sama. File tidak boleh dianggap sebagai bank kata Bahasa Indonesia siap pakai hanya dari nama file. Perlu pemeriksaan audio dan transkrip per file.
 
 Sumber komersial NCSpeech menyediakan sampel dengan transkrip, metadata gender penutur, WAV asli, serta opsi pengumpulan khusus. Sebelum pembelian, minta penawaran tertulis yang secara eksplisit menyebut penggunaan komersial di aplikasi Android, hak memotong dan mengemas klip, redistribusi offline di APK, jumlah speaker perempuan, dan apakah satu speaker dapat direkam khusus untuk seluruh naskah transaksi. Jangan membeli dataset ASR umum bila kebutuhan sebenarnya adalah voice prompt aplikasi.
+
+
+## Audit jalur suara sintetis yang sudah ada di repositori
+
+Pemeriksaan kode menemukan workflow `.github/workflows/build-edge-neural-voice.yml` mengonfigurasi `id-ID-GadisNeural` pada proyek Cloudflare Edge TTS. Ini adalah **neural text-to-speech**, bukan rekaman manusia. Jalur lokal `LocalFemaleTts.kt` juga memakai Android TextToSpeech. Keduanya tidak memenuhi syarat “suara manusia asli”.
+
+Jalur Edge menerima teks pengumuman melalui HTTP POST dan mengembalikan audio MP3. Karena teks pengumuman transaksi dapat memuat nominal, nama, atau informasi rekening, jalur remote tidak boleh dianggap privat/offline. Sebelum diaktifkan untuk transaksi nyata, perlu pemeriksaan syarat layanan, pemrosesan data, retensi, dan persetujuan pengguna. Untuk target akhir yang benar-benar offline, voice pack manusia harus dibundel di APK dan dimainkan secara lokal tanpa mengirim teks transaksi ke server suara.
+
+**Keputusan:** workflow Edge TTS tidak dipakai sebagai pengganti voice pack manusia. Keberadaan suara neural perempuan tidak boleh dipromosikan sebagai rekaman perempuan asli.

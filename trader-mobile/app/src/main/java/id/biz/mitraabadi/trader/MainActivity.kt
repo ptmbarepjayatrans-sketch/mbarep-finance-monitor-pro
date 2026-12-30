@@ -273,6 +273,7 @@ class MainActivity : Activity() {
         body.addView(section("KONTROL ROBOT • AUTO / MASTER GATE"))
         eaSwitch = addToggle(body,"EA MASTER • AUTO ENTRY","ea_enabled",green)
         masterSwitch = addToggle(body,"MASTER TRADING GATE","master_gate_enabled",amber)
+        addButton(body,"EMERGENCY STOP • HENTIKAN ENTRY BARU",red) { emergencyStop() }
         val overviewAnchor=section("RINGKASAN AKUN • LIVE MT5")
         body.addView(overviewAnchor)
         dataText = label("Saldo       —\nEquity      —\nProfit/Loss —\nFree Margin —\nMargin      —\nMargin Level—\n\nBelum ada data live. Pasangkan aplikasi dengan VPS.",15,white,false)
@@ -495,6 +496,23 @@ class MainActivity : Activity() {
         inputType=android.text.InputType.TYPE_CLASS_NUMBER or (if(decimal) android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL else 0)
         setPadding(14,12,14,12);setBackgroundColor(panel)
     }
+    private fun emergencyStop(){
+        if(!currentStatus.optBoolean("controlsReady",false)){
+            alert("Emergency Stop belum terhubung","Bridge belum mengonfirmasi kontrol EA. Periksa koneksi VPS/MT5. Tidak ada perubahan yang diasumsikan.");return
+        }
+        AlertDialog.Builder(this).setTitle("EMERGENCY STOP")
+            .setMessage("Hentikan pembukaan posisi baru dengan mematikan EA dan Master Gate? Posisi terbuka dan Stop Loss/Take Profit tidak akan dihapus atau ditutup oleh tindakan ini.")
+            .setNegativeButton("BATAL",null).setPositiveButton("HENTIKAN ENTRY"){
+                _,_-> commandIo.execute{
+                    try{
+                        ApiClient.request(this,"/v1/control","POST",JSONObject().put("name","ea_enabled").put("enabled",false).put("confirm",true))
+                        ApiClient.request(this,"/v1/control","POST",JSONObject().put("name","master_gate_enabled").put("enabled",false).put("confirm",true))
+                        runOnUiThread{Toast.makeText(this,"Emergency Stop dikirim; memverifikasi status VPS…",Toast.LENGTH_LONG).show();refresh()}
+                    }catch(e:Exception){runOnUiThread{alert("Emergency Stop gagal",e.message?:"VPS tidak tersedia. Verifikasi status MT5 secara langsung.")}}
+                }
+            }.show()
+    }
+
     private fun saveRiskSettings(){
         try{
             val r=riskInput.text.toString().toDouble()

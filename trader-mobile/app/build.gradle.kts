@@ -9,10 +9,27 @@ android {
         versionCode = 29
         versionName = "1.21.0"
     }
+    val stableStoreFile = System.getenv("MAB_RELEASE_STORE_FILE")
+    val stableStorePassword = System.getenv("MAB_RELEASE_STORE_PASSWORD")
+    val stableKeyAlias = System.getenv("MAB_RELEASE_KEY_ALIAS")
+    val stableKeyPassword = System.getenv("MAB_RELEASE_KEY_PASSWORD")
+    val hasStableSigning = listOf(stableStoreFile, stableStorePassword, stableKeyAlias, stableKeyPassword)
+        .all { !it.isNullOrBlank() }
+
+    if (hasStableSigning) {
+        signingConfigs.create("stableRelease") {
+            storeFile = file(stableStoreFile!!)
+            storePassword = stableStorePassword
+            keyAlias = stableKeyAlias
+            keyPassword = stableKeyPassword
+        }
+    }
     buildTypes {
         getByName("release") {
-            // Direct-install signing for this owner-distributed APK; not a Play Store signing identity.
-            signingConfig = signingConfigs.getByName("debug")
+            // Use the persistent owner key when the secure build host supplies it.
+            // CI without the protected key remains debug-signed and is verification-only.
+            signingConfig = if (hasStableSigning) signingConfigs.getByName("stableRelease")
+                else signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }
